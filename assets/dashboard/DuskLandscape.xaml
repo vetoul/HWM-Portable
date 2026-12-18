@@ -1,0 +1,33 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Draw at the window's DPI so the horizon stays crisp as the dashboard resizes. -->
+    <DrawingBrush x:Key="DuskLandscape" Stretch="UniformToFill" AlignmentX="Right" AlignmentY="Center">
+        <DrawingBrush.Drawing><DrawingGroup>
+            <GeometryDrawing Geometry="M0,0 H900 V230 H0 Z">
+                <GeometryDrawing.Brush><LinearGradientBrush StartPoint=".15,0" EndPoint=".92,1">
+                    <GradientStop Color="#382B40" Offset="0"/><GradientStop Color="#68506B" Offset=".55"/>
+                    <GradientStop Color="#D7918A" Offset="1"/>
+                </LinearGradientBrush></GeometryDrawing.Brush>
+            </GeometryDrawing>
+            <GeometryDrawing Brush="#17FBD8BE"><GeometryDrawing.Geometry><EllipseGeometry Center="713,98" RadiusX="77" RadiusY="77"/></GeometryDrawing.Geometry></GeometryDrawing>
+            <GeometryDrawing Brush="#23FFDCC0"><GeometryDrawing.Geometry><EllipseGeometry Center="713,98" RadiusX="60" RadiusY="60"/></GeometryDrawing.Geometry></GeometryDrawing>
+            <GeometryDrawing><GeometryDrawing.Geometry><EllipseGeometry Center="713,98" RadiusX="43" RadiusY="43"/></GeometryDrawing.Geometry>
+                <GeometryDrawing.Brush><LinearGradientBrush StartPoint="0,0" EndPoint=".3,1"><GradientStop Color="#FFE7CA" Offset="0"/><GradientStop Color="#FABE9F" Offset="1"/></LinearGradientBrush></GeometryDrawing.Brush>
+            </GeometryDrawing>
+            <GeometryDrawing Brush="#E8D4D5" Geometry="M558,35 h2 v2 h-2 Z M603,62 h2 v2 h-2 Z M818,30 h2 v2 h-2 Z M873,68 h2 v2 h-2 Z M653,18 h1.8 v1.8 h-1.8 Z M525,78 h1.4 v1.4 h-1.4 Z M782,56 h1.4 v1.4 h-1.4 Z"/>
+            <GeometryDrawing Brush="#AC7E8B" Geometry="M220,210 Q336,167 441,169 T616,131 Q660,109 702,126 T794,124 Q851,100 900,119 V230 H220 Z"/>
+            <GeometryDrawing Brush="#88677F" Geometry="M150,225 Q295,154 391,181 T564,165 Q643,130 719,149 T851,130 Q879,116 900,121 V230 H150 Z"/>
+            <GeometryDrawing Brush="#674F6B" Geometry="M200,230 Q322,167 408,186 T573,185 Q647,145 735,173 Q790,190 848,154 Q878,135 900,140 V230 Z"/>
+            <GeometryDrawing Brush="#4A3C55" Geometry="M240,230 Q320,194 417,203 T587,205 Q688,166 756,185 Q824,206 900,160 V230 Z"/>
+            <GeometryDrawing Brush="#362E43" Geometry="M428,230 Q531,205 591,216 T723,205 Q785,196 827,201 T900,187 V230 Z"/>
+            <GeometryDrawing Geometry="M751,184 Q800,195 844,164 T900,143 M596,213 Q660,185 699,185 M785,203 Q837,214 900,175">
+                <GeometryDrawing.Pen><Pen Brush="#558F758C" Thickness="1.1"/></GeometryDrawing.Pen>
+            </GeometryDrawing>
+            <GeometryDrawing Geometry="M0,0 H900 V230 H0 Z"><GeometryDrawing.Brush>
+                <LinearGradientBrush StartPoint="0,.5" EndPoint="1,.5"><GradientStop Color="#3B2E43" Offset="0"/>
+                    <GradientStop Color="#F23B2E43" Offset=".32"/><GradientStop Color="#803B2E43" Offset=".53"/><GradientStop Color="#003B2E43" Offset=".73"/>
+                </LinearGradientBrush>
+            </GeometryDrawing.Brush></GeometryDrawing>
+        </DrawingGroup></DrawingBrush.Drawing>
+    </DrawingBrush>
+</ResourceDictionary>

@@ -1,0 +1,14 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="CanvasBrush" Color="#1D1B25"/>
+    <SolidColorBrush x:Key="SidebarBrush" Color="#24212D"/>
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#292631"/>
+    <SolidColorBrush x:Key="ControlBrush" Color="#36323F"/>
+    <SolidColorBrush x:Key="LineBrush" Color="#45404F"/>
+    <SolidColorBrush x:Key="InkBrush" Color="#F6F0F3"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="#C1B9CA"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#FFCCAF"/>
+    <SolidColorBrush x:Key="SelectedInkBrush" Color="#362623"/>
+    <SolidColorBrush x:Key="FocusBrush" Color="#E3C4FF"/>
+    <FontFamily x:Key="InterfaceFont">Inter, Segoe UI Variable Text, Segoe UI</FontFamily>
+</ResourceDictionary>

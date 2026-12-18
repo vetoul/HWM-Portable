@@ -1,0 +1,44 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <GeometryDrawing x:Key="HwmTile">
+    <GeometryDrawing.Geometry>
+      <RectangleGeometry Rect="2,2,60,60" RadiusX="14" RadiusY="14"/>
+    </GeometryDrawing.Geometry>
+    <GeometryDrawing.Brush>
+      <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#58405D" Offset="0"/>
+        <GradientStop Color="#302839" Offset=".56"/>
+        <GradientStop Color="#211E2D" Offset="1"/>
+      </LinearGradientBrush>
+    </GeometryDrawing.Brush>
+    <GeometryDrawing.Pen><Pen Brush="#92758D" Thickness="1"/></GeometryDrawing.Pen>
+  </GeometryDrawing>
+  <DrawingGroup x:Key="HwmLayers">
+    <GeometryDrawing Geometry="M12,34.5 L16,32.3 L30.2,40.1 Q32,41.1 33.8,40.1 L48,32.3 L52,34.5 Q54.5,36 52,37.5 L34,47.7 Q32,48.9 30,47.7 L12,37.5 Q9.5,36 12,34.5 Z">
+      <GeometryDrawing.Brush>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.8">
+          <GradientStop Color="#E3C4FF" Offset="0"/>
+          <GradientStop Color="#B799E7" Offset="1"/>
+        </LinearGradientBrush>
+      </GeometryDrawing.Brush>
+    </GeometryDrawing>
+    <GeometryDrawing Geometry="M12,23.5 L30,13.4 Q32,12.2 34,13.4 L52,23.5 Q54.5,25 52,26.5 L34,36.6 Q32,37.8 30,36.6 L12,26.5 Q9.5,25 12,23.5 Z">
+      <GeometryDrawing.Brush>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+          <GradientStop Color="#FFE9D2" Offset="0"/>
+          <GradientStop Color="#FFCCAF" Offset=".52"/>
+          <GradientStop Color="#F49EAC" Offset="1"/>
+        </LinearGradientBrush>
+      </GeometryDrawing.Brush>
+    </GeometryDrawing>
+  </DrawingGroup>
+  <DrawingImage x:Key="HwmMark">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Brush="Transparent" Geometry="M0,0 H64 V64 H0 Z"/>
+        <StaticResource ResourceKey="HwmTile"/>
+        <StaticResource ResourceKey="HwmLayers"/>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+</ResourceDictionary>
