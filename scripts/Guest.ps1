@@ -28,10 +28,20 @@ function Confirm-DiskBoot($Vm) {
     }
 }
 
-function New-OperatorKey([string]$Stage) {
-    $generator = "$env:SystemRoot\System32\OpenSSH\ssh-keygen.exe"
-    $job = Start-Process -FilePath $generator -WorkingDirectory $Stage -WindowStyle Hidden -PassThru -Wait -ArgumentList '-q -t ed25519 -N "" -C hwm -f operator'
-    if ($job.ExitCode) { throw 'Key generation failed. Check the Windows OpenSSH client.' }
+function Initialize-OperatorKey([string]$Stage) {
+    if (!(Test-Path -LiteralPath (Join-Path $Stage 'operator'))) {
+        $generator = "$env:SystemRoot\System32\OpenSSH\ssh-keygen.exe"
+        $job = Start-Process -FilePath $generator -WorkingDirectory $Stage -WindowStyle Hidden -PassThru -Wait -ArgumentList '-q -t ed25519 -N "" -C hwm -f operator'
+        if ($job.ExitCode) { throw 'Key generation failed. Check the Windows OpenSSH client.' }
+    }
+    # Windows OpenSSH sets its own ACLs. Inherit the protected pairing directory
+    # instead, so the service SID can read the key after the administrator signs out.
+    foreach ($name in 'operator','operator.pub') {
+        $path = Join-Path $Stage $name
+        if ((Get-Item -LiteralPath $path).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected key link.' }
+        & "$env:SystemRoot\System32\icacls.exe" $path /reset /q | Out-Null
+        if ($LASTEXITCODE) { throw 'Cannot grant the service access to the pairing key.' }
+    }
     $public = Join-Path $Stage 'operator.pub'
     [IO.File]::WriteAllText($public, [IO.File]::ReadAllText($public).Trim() + [char]10, [Text.Encoding]::ASCII)
 }
@@ -134,7 +144,7 @@ function Connect-LinuxVm($Vm) {
             if ($prior.Fingerprint -cne $fingerprint) { throw 'Pending VM identity changed. Check the VM before continuing.' }
             $enrollment = ([guid]$prior.Enrollment).ToString('N')
         }
-        if (!(Test-Path -LiteralPath 'operator')) { New-OperatorKey $stage }
+        Initialize-OperatorKey $stage
         $config = @{ Address = $address.ToString(); Fingerprint = $fingerprint; Enrollment = $enrollment
                      TargetMiB = [int]$target * 1024; CpuPercent = $cpu }
         $config | ConvertTo-Json | Set-Content -LiteralPath 'guest.json' -Encoding ASCII

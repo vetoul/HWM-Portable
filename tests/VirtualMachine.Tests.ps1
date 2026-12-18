@@ -91,6 +91,20 @@ try {
     $verified = Join-Path $testRoot ([guid]::NewGuid().ToString())
     $stage = "$verified.pending"
     [IO.Directory]::CreateDirectory($stage) | Out-Null
+    # Reproduce ssh-keygen's protected ACLs without creating real key material.
+    foreach ($leaf in 'operator','operator.pub') {
+        $file = Join-Path $stage $leaf
+        Set-Content -LiteralPath $file -Encoding ASCII -Value 'fixture'
+        $acl = Get-Acl -LiteralPath $file
+        $acl.SetAccessRuleProtection($true, $true)
+        Set-Acl -LiteralPath $file -AclObject $acl
+    }
+    Initialize-OperatorKey $stage
+    foreach ($leaf in 'operator','operator.pub') {
+        $file = Join-Path $stage $leaf
+        Assert-True (!(Get-Acl -LiteralPath $file).AreAccessRulesProtected) 'Pairing must inherit service access'
+        Assert-True ((Get-Content -LiteralPath $file) -eq 'fixture') 'Retry must preserve the key'
+    }
     function Read-VerifiedGuest { throw 'Rejected' }
     Assert-Fails { Complete-Pairing $stage $verified } 'Rejected'
     Assert-True ((Test-Path -LiteralPath $stage) -and !(Test-Path -LiteralPath $verified)) 'Failed enrollment stayed pending'
@@ -104,6 +118,10 @@ try {
     foreach ($variable in 'stage','verified') {
         $path = Get-Variable -Name $variable -Scope Script -ValueOnly -ErrorAction SilentlyContinue
         if ($path -and (Test-Path -LiteralPath $path) -and (Split-Path -Parent $path) -eq $testRoot) {
+            foreach ($leaf in 'operator','operator.pub') {
+                $keyPath = Join-Path $path $leaf
+                if (Test-Path -LiteralPath $keyPath) { Remove-Item -LiteralPath $keyPath }
+            }
             [IO.Directory]::Delete($path)
         }
     }
