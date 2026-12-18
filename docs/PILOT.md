@@ -4,15 +4,19 @@ Use a spare Windows x64 PC and disposable test guests. Build with the [README](.
 
 ## Evidence so far
 
-The candidate built from revision `c0c43ce` passed 13 .NET tests, two Windows PowerShell suites and four Python policy tests. The Windows build came from a clean source archive. The second PC ran the self-contained package without a development kit.
+The candidate built from revision `a1526a4` passed 15 .NET tests, two Windows PowerShell suites and eight Python policy tests. The build came from a clean source archive. The second PC ran the self-contained package without a development kit. All nine extracted files matched their build hashes. A separate read-only check matched all 40 Hyper-V calls to parameter sets in the Windows PowerShell module. The checks below include tests during development and on the candidate.
+
+Hyper-V was unavailable on the second PC. To exercise Linux integration independently, we ran disposable Ubuntu 24.04, Debian 13 and Fedora 45 cloud images under software emulation with isolated networking. We tested the Windows pairing functions and installed service directly. These checks bypassed the Hyper-V wizard, installer media and virtual switch.
 
 | Check | Result | Evidence or remaining work |
 | --- | --- | --- |
 | Host discovery | Passed | Compared memory, networks and fixed drive space with Windows. A failed folder check recovered and a neighboring file stayed intact. Missing Hyper-V was reported. |
 | Windows service | Passed | Checked automatic startup configuration, LocalService identity, signed-in state and event reporting. Earlier builds also passed repeat install and removal. |
 | Installation media | Passed | Checked SHA-256 and size on the second PC for Ubuntu Server 24.04.5 LTS, Debian 13.8 netinst and Fedora Server 45 netinst (1.4). Each image passed custom ISO selection. |
-| Guest enrollment | Partial | HWM accepted the pinned key of an isolated SSH server and rejected a different fingerprint. Tests cover failed verification, retry and duplicate prevention. Live installation and reboot remain unverified. |
-| Resource policy | Partial | Synthetic controller files cover transitions, lease expiry, pre-existing limits and external changes. Service continuity, actual reclaim and Windows response times remain unverified. |
+| Guest enrollment | Partial | HWM rejected an incorrect fingerprint for each guest, then accepted the Ed25519 fingerprint from its console. We checked restricted access, live limits, memory readings and duplicate rejection. |
+| Guest restart | Passed in emulation | The Windows service detected a changed boot ID and recovered after each guest reboot. The Linux timer came back enabled and active. The candidate service also reconnected to an existing Debian pairing after an upgrade. |
+| Resource policy | Partial | Each guest retained the signed-in limits across a systemd reload and restored its original limits on request. Debian reapplied the signed-in budget 108 seconds after its last Server Mode request. |
+| Workload continuity | Partial | All 12 probes succeeded as Ubuntu changed budgets in both directions with the same boot ID. We requested those changes directly. A real Windows session change, Hyper-V memory reclaim and the combined performance test remain open. |
 | Existing VM and copy | Partial | Simulated a failed copy and successful retry. Actual Hyper-V attachment, export and interruption remain unverified. |
 | Lighting | Partial | The packaged scan detected Aura lights. The provider accepted an identification request and returned control. Physical results and sign-out behavior need visual confirmation. |
 | Combined rehearsal | Unverified | Hyper-V is still required for the live scenarios below. |
