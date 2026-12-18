@@ -37,6 +37,12 @@ $marker = Join-Path $testRoot 'keep.txt'
 $media = Join-Path $testRoot 'sample.iso'
 try {
     Set-Content -LiteralPath $marker -Value 'preserve'
+    $options = Get-BootstrapOptions 2022 $marker
+    Assert-True ($options -contains 'Port=2022' -and $options -contains $marker) 'Administrator SSH settings'
+    Assert-True ($options -contains 'StrictHostKeyChecking=yes' -and $options -contains 'IdentitiesOnly=yes') 'Pinned setup login'
+    Assert-True ((Get-BootstrapOptions 22 '') -notcontains '-i') 'Default authentication'
+    Assert-Fails { Get-BootstrapOptions 22 $testRoot } '*identity file*'
+    Assert-Fails { Get-BootstrapOptions 65536 '' } '*Port*'
     Set-Content -LiteralPath $media -Value 'fixture'
     $entry = @{ Bytes = (Get-Item $media).Length; Sha256 = (Get-FileHash $media).Hash }
     Assert-True ((Confirm-Installer $media $entry) -eq $media) 'Matching installer'

@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Renci.SshNet;
+using Renci.SshNet.Common;
 
 namespace Hwm.Host;
 
@@ -32,6 +33,38 @@ public sealed record GuestSample(string Enrollment, Guid Boot, int TotalMiB, int
 
 public static class Guest
 {
+    private static void RequireEd25519(SshClient client)
+    {
+        var algorithms = client.ConnectionInfo.HostKeyAlgorithms;
+        foreach (var algorithm in algorithms.Keys.Where(k => k != "ssh-ed25519").ToArray())
+            algorithms.Remove(algorithm);
+    }
+
+    private static string Fingerprint(byte[] key) =>
+        "SHA256:" + Convert.ToBase64String(SHA256.HashData(key)).TrimEnd('=');
+
+    // Some Windows ssh-keyscan builds cannot negotiate with recent OpenSSH servers.
+    // Stop at key exchange. The administrator login happens separately in OpenSSH.
+    public static async Task<string> PinAsync(IPAddress address, int port, string fingerprint)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        using var auth = new NoneAuthenticationMethod("hwm-guest");
+        using var client = new SshClient(new ConnectionInfo(address.ToString(), port, auth.Username, auth));
+        RequireEd25519(client);
+        byte[]? key = null;
+        client.HostKeyReceived += (_, e) =>
+        {
+            key = e.HostKey;
+            e.CanTrust = false;
+        };
+        try { await client.ConnectAsync(timeout.Token); }
+        catch (SshConnectionException) when (key is not null) { }
+        if (key is null) throw new InvalidDataException();
+        if (Fingerprint(key) != fingerprint) throw new CryptographicException();
+        var host = port == 22 ? address.ToString() : $"[{address}]:{port}";
+        return $"{host} ssh-ed25519 {Convert.ToBase64String(key)}";
+    }
+
     public static async Task<GuestSample> ApplyAsync(string folder, bool server, CancellationToken cancellation)
     {
         var config = JsonSerializer.Deserialize<Pairing>(File.ReadAllText(Path.Join(folder, "guest.json")))
@@ -41,14 +74,8 @@ public static class Guest
         timeout.CancelAfter(TimeSpan.FromSeconds(12));
         using var key = new PrivateKeyFile(Path.Join(folder, "operator"));
         using var client = new SshClient(address.ToString(), config.Port, "hwm-guest", key);
-        var algorithms = client.ConnectionInfo.HostKeyAlgorithms;
-        foreach (var algorithm in algorithms.Keys.Where(k => k != "ssh-ed25519").ToArray())
-            algorithms.Remove(algorithm);
-        client.HostKeyReceived += (_, e) =>
-        {
-            var digest = Convert.ToBase64String(SHA256.HashData(e.HostKey)).TrimEnd('=');
-            e.CanTrust = config.Fingerprint == "SHA256:" + digest;
-        };
+        RequireEd25519(client);
+        client.HostKeyReceived += (_, e) => e.CanTrust = config.Fingerprint == Fingerprint(e.HostKey);
 
         await client.ConnectAsync(timeout.Token);
         using var command = client.CreateCommand(server ? "server" : "desktop");

@@ -1,3 +1,5 @@
+using System.Net;
+using System.Security.Cryptography;
 using System.ServiceProcess;
 using System.Text.Json;
 using System.Windows;
@@ -19,6 +21,8 @@ internal static class Program
             return Check(args.ElementAtOrDefault(1));
         if (args is ["--verify-guest", var folder])
             return VerifyGuest(folder);
+        if (args is ["--pin-guest"])
+            return PinGuest();
         if (args is ["--check-lights"])
         {
             try
@@ -36,6 +40,25 @@ internal static class Program
         if (args.Length != 0) return 2;
 
         return new Application().Run(new SetupWindow());
+    }
+
+    private sealed record PinRequest(string Address, int Port, string Fingerprint);
+
+    private static int PinGuest()
+    {
+        try
+        {
+            using var input = Console.OpenStandardInput();
+            var request = JsonSerializer.Deserialize<PinRequest>(input);
+            if (request == null) return 2;
+            var entry = Guest.PinAsync(IPAddress.Parse(request.Address), request.Port, request.Fingerprint)
+                .GetAwaiter().GetResult();
+            using var output = new System.IO.StreamWriter(Console.OpenStandardOutput());
+            output.WriteLine(entry);
+            return 0;
+        }
+        catch (CryptographicException) { return 3; }
+        catch (Exception) { return 1; }
     }
 
     private static int VerifyGuest(string folder)

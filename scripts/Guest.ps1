@@ -46,38 +46,47 @@ function Initialize-OperatorKey([string]$Stage) {
     [IO.File]::WriteAllText($public, [IO.File]::ReadAllText($public).Trim() + [char]10, [Text.Encoding]::ASCII)
 }
 
-function Confirm-HostKey([string]$Address, [string]$Fingerprint) {
-    $scanner = "$env:SystemRoot\System32\OpenSSH\ssh-keyscan.exe"
-    $job = Start-Process -FilePath $scanner -WindowStyle Hidden -PassThru -Wait -ArgumentList "-T 8 -t ed25519 $Address" -RedirectStandardOutput 'scan' -RedirectStandardError 'scan.err'
-    $lines = @(Get-Content -LiteralPath 'scan' | Where-Object { $_ -match '^\S+ ssh-ed25519 [A-Za-z0-9+/=]+$' })
-    if ($job.ExitCode -or $lines.Count -ne 1) { throw 'Cannot read the guest SSH key. Check the address and OpenSSH server.' }
-    $sha = [Security.Cryptography.SHA256]::Create()
-    try {
-        $digest = $sha.ComputeHash([Convert]::FromBase64String($lines[0].Split(' ')[2]))
-        if ($Fingerprint -cne ('SHA256:' + [Convert]::ToBase64String($digest).TrimEnd('='))) {
-            throw 'SSH key mismatch. Check the fingerprint in the VM console.'
-        }
-    } finally { $sha.Dispose() }
-    Set-Content -LiteralPath 'known_hosts' -Encoding ASCII -Value $lines[0]
+function Confirm-HostKey([ipaddress]$Address, [string]$Fingerprint, [ValidateRange(1,65535)][int]$Port = 22) {
+    $request = @{ Address = $Address.ToString(); Port = $Port; Fingerprint = $Fingerprint }
+    $entry = $request | ConvertTo-Json -Compress | & "$PSScriptRoot\Hwm.exe" --pin-guest | Out-String
+    if ($LASTEXITCODE -eq 3) { throw 'SSH key mismatch. Check the fingerprint in the VM console.' }
+    if ($LASTEXITCODE -or $entry.Trim() -notmatch '^\S+ ssh-ed25519 [A-Za-z0-9+/=]+$') {
+        throw 'Cannot read the guest SSH key. Check the address, port and OpenSSH server.'
+    }
+    Set-Content -LiteralPath 'known_hosts' -Encoding ASCII -Value $entry.Trim()
 }
 
-function Install-GuestPolicy($Config, [string]$User) {
-    $client = "$env:SystemRoot\System32\OpenSSH"
-    $options = @('-F','NUL','-o','StrictHostKeyChecking=yes','-o','UserKnownHostsFile=known_hosts',
+function Get-BootstrapOptions([ValidateRange(1,65535)][int]$Port, [string]$Identity) {
+    $options = @('-F','NUL','-o',"Port=$Port",'-o','StrictHostKeyChecking=yes','-o','UserKnownHostsFile=known_hosts',
         '-o','GlobalKnownHostsFile=none','-o','HostKeyAlgorithms=ssh-ed25519','-o','ConnectTimeout=10')
+    if ($Identity) {
+        $key = Get-Item -LiteralPath $Identity -ErrorAction Stop
+        if ($key.PSProvider.Name -ne 'FileSystem' -or $key.PSIsContainer) { throw 'Select an SSH identity file.' }
+        $options += @('-o','IdentitiesOnly=yes','-i',$key.FullName)
+    }
+    $options
+}
+
+function Install-GuestPolicy($Config, [string]$User, [string]$Identity) {
+    $client = "$env:SystemRoot\System32\OpenSSH"
+    $options = Get-BootstrapOptions $Config.Port $Identity
     $login = "$User@$($Config.Address)"
-    $tmp = & "$client\ssh.exe" @options $login 'mktemp -d /tmp/hwm.XXXXXXXXXX'
-    if ($LASTEXITCODE -or $tmp -isnot [string] -or $tmp -cnotmatch '^/tmp/hwm\.[A-Za-z0-9]{10}$') {
+    # Capturing native ssh stdout can hang in a nested Windows OpenSSH session.
+    # Reserve a unique directory atomically and never parse shell output as a path.
+    $tmp = '/tmp/hwm.' + [guid]::NewGuid().ToString('N')
+    & "$client\ssh.exe" @options -n $login "mkdir -m 700 -- $tmp"
+    if ($LASTEXITCODE) {
         throw 'SSH sign-in or creation of the guest staging folder failed.'
     }
     try {
         & "$client\scp.exe" @options "$PSScriptRoot\policy.py" "$PSScriptRoot\install.sh" 'operator.pub' ($login + ':' + $tmp + '/')
         if ($LASTEXITCODE) { throw 'Could not transfer the Linux helper over SFTP.' }
         $argsText = "$($Config.TargetMiB) $($Config.CpuPercent) $($Config.Enrollment)"
-        & "$client\ssh.exe" @options -t $login "sudo bash $tmp/install.sh install $argsText"
+        $terminal = if ([Console]::IsInputRedirected) { '-n' } else { '-t' }
+        & "$client\ssh.exe" @options $terminal $login "sudo bash $tmp/install.sh install $argsText"
         if ($LASTEXITCODE) { throw 'Linux integration failed. Review the guest output and retry.' }
     } finally {
-        & "$client\ssh.exe" @options $login "rm -f -- $tmp/operator.pub $tmp/policy.py $tmp/install.sh && rmdir -- $tmp"
+        & "$client\ssh.exe" @options -n $login "rm -f -- $tmp/operator.pub $tmp/policy.py $tmp/install.sh && rmdir -- $tmp"
     }
 }
 
@@ -126,10 +135,13 @@ function Connect-LinuxVm($Vm) {
     $address = [ipaddress]::Parse((Read-Host 'Guest IPv4 address'))
     if ($address.AddressFamily -ne 'InterNetwork' -or [ipaddress]::IsLoopback($address)) { throw 'Use a reachable guest IPv4 address.' }
     Confirm-GuestAddress $Vm $address
+    $port = Read-Number 'Guest SSH port' 22 1 65535
     $fingerprint = (Read-Host 'Paste the SHA256 fingerprint from the VM console').Trim()
     if ($fingerprint -cnotmatch '^SHA256:[A-Za-z0-9+/]{43}$') { throw 'Expected a SHA256 fingerprint.' }
     $user = Read-Host 'Linux administrator account for installation only'
     if ($user -cnotmatch '^[a-z_][a-z0-9_-]{0,31}$') { throw 'Use a simple Linux account name.' }
+    $identity = Read-LocalPath 'Optional SSH private key path for setup only, or Enter for default authentication'
+    if ($identity) { $identity = (Get-Item -LiteralPath $identity -ErrorAction Stop).FullName }
     Write-Host 'PAIR adds a restricted account, sudo rule, helper and timer. Enter SSH and sudo credentials at their prompts.'
     if ((Read-Host 'Type PAIR to install or retry') -cne 'PAIR') { return }
 
@@ -137,7 +149,7 @@ function Connect-LinuxVm($Vm) {
     if ((Get-Item -LiteralPath $stage).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Invalid staging folder.' }
     Push-Location -LiteralPath $stage
     try {
-        Confirm-HostKey $address $fingerprint
+        Confirm-HostKey $address $fingerprint $port
         $enrollment = [guid]::NewGuid().ToString('N')
         if (Test-Path -LiteralPath 'guest.json') {
             $prior = Get-Content -LiteralPath 'guest.json' -Raw | ConvertFrom-Json
@@ -145,10 +157,10 @@ function Connect-LinuxVm($Vm) {
             $enrollment = ([guid]$prior.Enrollment).ToString('N')
         }
         Initialize-OperatorKey $stage
-        $config = @{ Address = $address.ToString(); Fingerprint = $fingerprint; Enrollment = $enrollment
+        $config = @{ Address = $address.ToString(); Port = $port; Fingerprint = $fingerprint; Enrollment = $enrollment
                      TargetMiB = [int]$target * 1024; CpuPercent = $cpu }
         $config | ConvertTo-Json | Set-Content -LiteralPath 'guest.json' -Encoding ASCII
-        Install-GuestPolicy $config $user
+        Install-GuestPolicy $config $user $identity
     } finally { Pop-Location }
     $running = Get-VM -Id $Vm.Id
     $null = Confirm-DiskBoot $running

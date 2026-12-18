@@ -42,6 +42,8 @@ Retry the same source and destination after interruption. HWM reuses the registe
 
 Install the Windows service from the extracted package first. Once Linux is running from disk, open **Set up Linux** again and choose **Verify or attach a registered VM**. You need Windows OpenSSH and a systemd guest with cgroup v2, Python 3, sudo and an OpenSSH server with SFTP. Use the VM console to read the guest address and Ed25519 host key fingerprint. Use a stable address or DHCP reservation.
 
+Enter the guest SSH port (default 22) and the fingerprint from the VM console. If your administrator key is outside the default OpenSSH location, select its local file. HWM passes this path directly to OpenSSH during setup and leaves it out of the saved pairing. Press Enter for default authentication.
+
 Review the service budget before typing **PAIR**. The installer pins the SSH host key before asking you to authenticate. It uses your administrator login only during setup. A separate, restricted SSH key lets the Windows service request either budget. The key and pairing details stay in a protected directory under Program Files.
 
 HWM verifies the enrollment, guest boot ID, live memory, CPU quota and memory pressure threshold before listing the VM as managed. If verification fails, fix the reported issue and retry on the same guest. A failed check can leave the Linux helper installed. To undo installation, copy the packaged install.sh to Linux and run `sudo bash install.sh remove`. This restores the previous limits and removes the helper, account, sudo rule and timer.
