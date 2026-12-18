@@ -22,8 +22,9 @@ esac
 
 if [[ $1 == remove ]]; then
     [[ -f $config/installed ]] || fail 'No managed installation.'
-    systemctl disable --now "$timer"
+    systemctl stop "$timer"
     "$helper" restore
+    systemctl disable "$timer"
     rm -f -- "$rule" "$home/.ssh/authorized_keys" "$helper" "$config/limits.json" "$config/installed" "$config/rule"
     rm -f -- /etc/systemd/system/hwm-portable.{timer,service} /run/hwm-portable/{lock,state.json}
     systemctl daemon-reload
