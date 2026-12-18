@@ -125,4 +125,30 @@ function Connect-LinuxVm($Vm) {
         Install-GuestPolicy $config $user
     } finally { Pop-Location }
     Complete-Pairing $stage $destination
+    if ($Vm.AutomaticStartAction -ne 'Start' -and
+        (Read-Host 'Type AUTO to start this VM at Windows boot, or Enter to keep current startup') -ceq 'AUTO') {
+        Set-VM -VM $Vm -AutomaticStartAction Start
+    }
+}
+
+function Show-ManagedGuests {
+    $root = Get-GuestFolder
+    $records = @(Get-ChildItem -LiteralPath $root -Directory | Where-Object { $_.Name -as [guid] })
+    if (!$records.Count) { Write-Host 'No verified guests yet.'; return }
+    foreach ($record in $records) {
+        $vm = Get-VM -Id ([guid]$record.Name) -ErrorAction SilentlyContinue
+        if (!$vm) { Write-Warning 'A managed VM is no longer registered.'; continue }
+        $config = Get-Content -LiteralPath (Join-Path $record.FullName 'guest.json') -Raw | ConvertFrom-Json
+        $maximum = if ($vm.DynamicMemoryEnabled) { $vm.MemoryMaximum } else { $vm.MemoryStartup }
+        [pscustomobject]@{
+            VM = $vm.Name
+            State = $vm.State
+            'Signed-in services (MiB)' = $config.TargetMiB
+            'Signed-in CPU (%)' = $config.CpuPercent
+            'Server maximum (MiB)' = $maximum / 1MB
+            'Assigned now (MiB)' = $vm.MemoryAssigned / 1MB
+            Startup = $vm.AutomaticStartAction
+        } | Format-List | Out-Host
+    }
+    Write-Host 'The service target is a pressure threshold. Hyper-V can reclaim assigned RAM gradually.'
 }

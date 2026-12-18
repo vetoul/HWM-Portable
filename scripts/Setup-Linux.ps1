@@ -68,7 +68,7 @@ function Start-FreshInstall {
 try {
     Import-Module Hyper-V
     if ((Get-Service vmms).Status -ne 'Running') { throw 'Start Hyper-V Virtual Machine Management and retry.' }
-    $mode = Select-Option 'Setup' @('Create a Linux VM', 'Finish an installation', 'Verify Linux integration')
+    $mode = Select-Option 'Setup' @('Create a Linux VM', 'Finish an installation', 'Verify Linux integration', 'Managed guests')
     if ($mode -eq 0) {
         Start-FreshInstall
     } elseif ($mode -eq 1) {
@@ -78,10 +78,13 @@ try {
         if ((Read-Host "Type BOOT to eject the installer and start $($vm.Name) from disk") -ceq 'BOOT') {
             Complete-LinuxInstall $vm
         }
-    } else {
+    } elseif ($mode -eq 2) {
         $pending = @(Get-VM | Where-Object { Test-Path -LiteralPath (Join-Path (Get-SetupFolder) "$($_.Id).json") })
         $index = Select-Option 'Installed guest' @($pending | ForEach-Object { "$($_.Name) ($($_.State))" })
         Connect-LinuxVm $pending[$index]
+        $null = Read-Host 'Press Enter to close'
+    } else {
+        Show-ManagedGuests
         $null = Read-Host 'Press Enter to close'
     }
 } catch {

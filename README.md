@@ -14,7 +14,7 @@ From the extracted folder, run `.\Hwm.exe --check | ConvertFrom-Json` for a loca
 
 The host check works on its own. To observe readiness before sign-in, run `.\Service.ps1 Install` from the extracted package in an elevated Windows PowerShell window. This copies the executable to Program Files and starts **HwmPortable** as LocalService with automatic startup. It checks Hyper-V once a minute and records the initial status and changes in the Windows Application event log under **HwmPortable**, event 100.
 
-Run `.\Service.ps1 Remove` from the same package to remove the observer. Remove an older build before installing a new one.
+Run `.\Service.ps1 Remove` from the same package to remove the Windows service. Remove an older build before installing a new one. Pairings survive this step for upgrades.
 
 ## Ubuntu installation pilot
 
@@ -31,6 +31,12 @@ Install the Windows service from the extracted package first. Once Linux is runn
 Review the service budget before typing **PAIR**. The installer pins the SSH host key before asking you to authenticate. It uses your administrator login only during setup. A separate, restricted SSH key lets the Windows service request either budget. The key and pairing details stay in a protected directory under Program Files.
 
 HWM verifies the enrollment, guest boot ID, live memory, CPU quota and memory pressure threshold before listing the VM as managed. If verification fails, fix the reported issue and retry on the same guest. A failed check can leave the Linux helper installed. To undo installation, copy the packaged install.sh to Linux and run `sudo bash install.sh remove`. This restores the previous limits and removes the helper, account, sudo rule and timer.
+
+### Windows priority
+
+After verification, type **AUTO** to opt into Hyper-V startup before sign-in. **Managed guests** shows the service target, VM maximum and RAM currently assigned. The maximum stays in effect in both modes. The signed-in target uses Linux `memory.high` to encourage reclaim. Busy guests may remain above the target. Each guest applies one CPU quota equal to half its virtual CPUs and one memory threshold across all of `system.slice`. Standard services installed later share these limits. Separate slices and interactive sessions can fall outside them.
+
+HWM checks for a standard Windows desktop every three seconds. Locking the desktop keeps Windows priority. After 15 seconds without a desktop it requests Server Mode, restoring the original limits. It renews this request every 30 seconds. If contact stops, the guest timer restores Windows priority within about two minutes. An external limit change stops automatic writes until you resolve the conflict. The Windows Application log records mode changes (101), guest failures and recovery (102) and verified boots (103).
 
 ## Project goals
 

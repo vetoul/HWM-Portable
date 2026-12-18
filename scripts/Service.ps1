@@ -17,7 +17,7 @@ if ((Test-Path -LiteralPath $folder) -and ((Get-Item -LiteralPath $folder -Force
     throw 'The service directory must not be a link.'
 }
 
-function Remove-Observer {
+function Remove-HwmService {
     $registered = Get-Service -Name $name -ErrorAction SilentlyContinue
     if ($registered) {
         Stop-Service -Name $name
@@ -35,7 +35,7 @@ function Remove-Observer {
 }
 
 if ($Action -eq 'Remove') {
-    if ($service) { Remove-Observer }
+    if ($service) { Remove-HwmService }
     return
 }
 
@@ -62,6 +62,6 @@ try {
     if ($LASTEXITCODE) { throw 'Could not enable the service identity.' }
     Start-Service -Name $name
 } catch {
-    Remove-Observer
+    Remove-HwmService
     throw
 }
