@@ -4,20 +4,28 @@ import hashlib
 from pathlib import Path
 import socket
 import sys
+import threading
 import time
 
 
+def exercise(page, deadline):
+    while time.monotonic() < deadline:
+        hashlib.sha256(page).digest()
+        time.sleep(0.2)
+
+
 def serve(listener, path):
-    listener.bind(str(path))
-    path.chmod(0o600)
-    listener.listen(2)
-    listener.settimeout(0.2)
     page = bytearray(48 * 1024 * 1024)
     for offset in range(0, len(page), 4096):
         page[offset] = 1
     deadline = time.monotonic() + 900
+    # Keep CPU work out of the accept loop even on very slow guests.
+    threading.Thread(target=exercise, args=(page, deadline), daemon=True).start()
+    listener.bind(str(path))
+    path.chmod(0o600)
+    listener.listen(2)
+    listener.settimeout(0.2)
     while time.monotonic() < deadline:
-        hashlib.sha256(page).digest()
         try:
             connection, _ = listener.accept()
         except socket.timeout:

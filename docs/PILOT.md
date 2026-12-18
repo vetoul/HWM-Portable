@@ -35,6 +35,10 @@ Use a standard, non-root SSH account with sudo. Copy [workload.py](../tests/work
 sudo systemd-run --unit=hwm-pilot --collect --uid="$(id -u)" --gid="$(id -g)" \
   -p RuntimeDirectory=hwm-pilot -p CPUQuota=25% -p MemoryMax=128M -p RuntimeMaxSec=15min \
   /usr/bin/python3 "$HOME/workload.py" serve
+for attempt in $(seq 1 30); do
+  test -S /run/hwm-pilot/status && break
+  sleep 1
+done
 systemctl show hwm-pilot -p ControlGroup
 python3 "$HOME/workload.py" check
 ```
