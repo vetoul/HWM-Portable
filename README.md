@@ -24,6 +24,14 @@ Only type **CREATE** when you are ready to create a new Generation 2 VM. Use the
 
 If creation stops partway through, check Hyper-V Manager and the destination folder before retrying. Setup refuses to reuse an existing VM name or overwrite a populated VM directory.
 
+### Verify Linux integration
+
+Install the Windows service from the extracted package first. Once Linux is running from disk, open **Set up Linux** again and choose **Verify Linux integration**. You need Windows OpenSSH and a systemd guest with cgroup v2, Python 3, sudo and an OpenSSH server with SFTP. Use the VM console to read the guest address and Ed25519 host key fingerprint. Use a stable address or DHCP reservation.
+
+Review the service budget before typing **PAIR**. The installer pins the SSH host key before asking you to authenticate. It uses your administrator login only during setup. A separate, restricted SSH key lets the Windows service request either budget. The key and pairing details stay in a protected directory under Program Files.
+
+HWM verifies the enrollment, guest boot ID, live memory, CPU quota and memory pressure threshold before listing the VM as managed. If verification fails, fix the reported issue and retry on the same guest. A failed check can leave the Linux helper installed. To undo installation, copy the packaged install.sh to Linux and run `sudo bash install.sh remove`. This restores the previous limits and removes the helper, account, sudo rule and timer.
+
 ## Project goals
 
 The goal of **HWM Portable** is to keep a Linux server running on the Windows PC you use for work or gaming. Windows would get priority while you’re signed in. When you sign out, Linux could use more of the machine without restarting or interrupting your services.
@@ -74,6 +82,7 @@ On Windows x64 with the .NET 10 SDK, run the following from the repository root.
 ```powershell
 dotnet test Hwm.slnx -c Release
 .\tests\VirtualMachine.Tests.ps1
+python -B tests/test_policy.py
 .\scripts\Package.ps1
 ```
 

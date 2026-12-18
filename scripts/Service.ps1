@@ -58,6 +58,8 @@ try {
     [Diagnostics.EventLog]::CreateEventSource($name, 'Application')
     $account = [pscredential]::new('NT AUTHORITY\LocalService', [Security.SecureString]::new())
     New-Service -Name $name -DisplayName 'HWM Portable' -BinaryPathName $command -Credential $account -StartupType Automatic | Out-Null
+    & "$env:SystemRoot\System32\sc.exe" sidtype $name unrestricted
+    if ($LASTEXITCODE) { throw 'Could not enable the service identity.' }
     Start-Service -Name $name
 } catch {
     Remove-Observer

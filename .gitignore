@@ -5,6 +5,7 @@ artifacts/
 TestResults/
 .vs/
 .idea/
+__pycache__/
 *.user
 *.suo
 
@@ -19,6 +20,9 @@ TestResults/
 *.pem
 *.key
 *.pub
+operator
+known_hosts
+guest.json
 *.iso
 *.vhd*
 *.avhd*

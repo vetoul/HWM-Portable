@@ -3,6 +3,7 @@
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 . "$PSScriptRoot\..\scripts\VirtualMachine.ps1"
+. "$PSScriptRoot\..\scripts\Guest.ps1"
 
 function Assert-True([bool]$Condition, [string]$Label) {
     if (!$Condition) { throw $Label }
@@ -55,9 +56,30 @@ try {
     Complete-LinuxInstall $fakeVm
     Assert-True (!$dvd -and $boot -eq 'system.vhdx' -and $fakeVm.State -eq 'Running') 'Disk boot'
     Assert-Fails { Complete-LinuxInstall $fakeVm } '*Shut down*'
+    Assert-True ((Confirm-DiskBoot $fakeVm) -eq 2) 'Read target from the pending installation'
+    $dvd = $media
+    Assert-Fails { Confirm-DiskBoot $fakeVm } '*installer media*'
+
+    function Get-VM { param($Id) }
+    function New-VM { param($Name,$Generation,$Path,$MemoryStartupBytes,$SwitchName) $script:fakeVm }
+    function Get-VMSwitch { param($Name) }
+    function Set-VM {}
+    function New-VHD {}
+    function Add-VMHardDiskDrive {}
+    function Set-VMMemory { param($MaximumBytes) $script:ceiling = $MaximumBytes }
+    function Set-VMProcessor {}
+    function Add-VMDvdDrive { param($VM,$Path) [pscustomobject]@{ Path = $Path } }
+    function Test-VmDestination { param($Folder,$RequiredBytes) $Folder }
+    $fakeVm.State = 'Off'
+    $entry = @{ Bytes = (Get-Item $media).Length; Sha256 = (Get-FileHash $media).Hash }
+    $created = New-LinuxVm 'fixture' $testRoot $media $entry 'switch' 6 2 3 24
+    Assert-True ($created.State -eq 'Running' -and $ceiling -eq 6GB -and $boot -eq $media) 'Installer boot'
+    Assert-True ((Get-PendingInstall $created).TargetGiB -eq 3) 'Changed target'
     Assert-True ((Get-Content $marker) -eq 'preserve') 'Neighboring file changed'
     'VM setup tests passed.'
 } finally {
+    $child = Join-Path $testRoot 'HWM-fixture'
+    if (Test-Path -LiteralPath $child) { [IO.Directory]::Delete($child) }
     foreach ($file in $marker, $media) { if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file } }
     if (Test-Path variable:fakeVm) {
         $record = Join-Path $testRoot "$($fakeVm.Id).json"

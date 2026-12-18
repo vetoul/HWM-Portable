@@ -6,6 +6,7 @@ param([string]$Folder)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 . "$PSScriptRoot\VirtualMachine.ps1"
+. "$PSScriptRoot\Guest.ps1"
 
 function Read-Number([string]$Label, [int]$Default, [int]$Minimum, [int]$Maximum) {
     do {
@@ -67,16 +68,21 @@ function Start-FreshInstall {
 try {
     Import-Module Hyper-V
     if ((Get-Service vmms).Status -ne 'Running') { throw 'Start Hyper-V Virtual Machine Management and retry.' }
-    $mode = Select-Option 'Setup' @('Create a Linux VM', 'Finish an installation')
+    $mode = Select-Option 'Setup' @('Create a Linux VM', 'Finish an installation', 'Verify Linux integration')
     if ($mode -eq 0) {
         Start-FreshInstall
-    } else {
+    } elseif ($mode -eq 1) {
         $name = Read-Host 'Name of the VM created by setup'
         if ($name -notmatch '^[a-z0-9][a-z0-9_-]{0,47}$') { throw 'Enter the exact VM name.' }
         $vm = Get-VM -Name $name
         if ((Read-Host "Type BOOT to eject the installer and start $($vm.Name) from disk") -ceq 'BOOT') {
             Complete-LinuxInstall $vm
         }
+    } else {
+        $pending = @(Get-VM | Where-Object { Test-Path -LiteralPath (Join-Path (Get-SetupFolder) "$($_.Id).json") })
+        $index = Select-Option 'Installed guest' @($pending | ForEach-Object { "$($_.Name) ($($_.State))" })
+        Connect-LinuxVm $pending[$index]
+        $null = Read-Host 'Press Enter to close'
     }
 } catch {
     Write-Warning $_.Exception.Message

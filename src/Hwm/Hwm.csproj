@@ -11,7 +11,7 @@
     <ProjectReference Include="../Hwm.Host/Hwm.Host.csproj" />
     <Page Include="../../assets/brand/HwmMark.xaml" Link="Assets/HwmMark.xaml" />
     <Page Include="../../assets/dashboard/*.xaml" Link="Assets/%(Filename)%(Extension)" />
-    <None Include="../../scripts/Setup-Linux.ps1;../../scripts/VirtualMachine.ps1;../../scripts/Installers.json"
+    <None Include="../../scripts/*.ps1;../../scripts/Installers.json;../../guest/*.py;../../guest/*.sh" Exclude="../../scripts/Package.ps1"
           Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

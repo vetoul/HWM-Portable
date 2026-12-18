@@ -17,9 +17,23 @@ internal static class Program
         }
         if (args is ["--check"] or ["--check", _])
             return Check(args.ElementAtOrDefault(1));
+        if (args is ["--verify-guest", var folder])
+            return VerifyGuest(folder);
         if (args.Length != 0) return 2;
 
         return new Application().Run(new SetupWindow());
+    }
+
+    private static int VerifyGuest(string folder)
+    {
+        try
+        {
+            var sample = Guest.ApplyAsync(folder, false, CancellationToken.None).GetAwaiter().GetResult();
+            using var output = Console.OpenStandardOutput();
+            JsonSerializer.Serialize(output, new { sample.TotalMiB, sample.AvailableMiB, sample.MemoryHigh, sample.CpuMax });
+            return 0;
+        }
+        catch (Exception) { return 1; }
     }
 
     // Keep adapter names, network addresses and paths out of support reports.

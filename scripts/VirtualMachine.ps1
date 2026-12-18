@@ -98,11 +98,11 @@ function New-LinuxVm {
     $null = Get-VMSwitch -Name $Switch -ErrorAction Stop
     $installer = Confirm-Installer $Iso $Entry
     $root = Test-VmDestination $Folder (($DiskGiB + $MaximumGiB + 2) * 1GB)
-    $home = Join-Path $root ('HWM-' + $Name)
+    $vmFolder = Join-Path $root ('HWM-' + $Name)
     # Reserve a new directory without adopting any pre-existing files.
-    New-Item -Path $home -ItemType Directory -ErrorAction Stop | Out-Null
-    $disk = Join-Path $home 'system.vhdx'
-    $vm = New-VM -Name $Name -Generation 2 -Path $home -MemoryStartupBytes ($StartupGiB * 1GB) -SwitchName $Switch
+    New-Item -Path $vmFolder -ItemType Directory -ErrorAction Stop | Out-Null
+    $disk = Join-Path $vmFolder 'system.vhdx'
+    $vm = New-VM -Name $Name -Generation 2 -Path $vmFolder -MemoryStartupBytes ($StartupGiB * 1GB) -SwitchName $Switch
     Save-PendingInstall $vm $TargetGiB $disk $installer
     Set-VM -VM $vm -AutomaticStartAction Nothing -AutomaticStopAction ShutDown -AutomaticCheckpointsEnabled $false
     New-VHD -Path $disk -Dynamic -SizeBytes ($DiskGiB * 1GB) | Out-Null
