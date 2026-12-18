@@ -18,11 +18,24 @@ function Compare-VM {
 function Import-VM {
     param($CompatibilityReport)
     $script:copies++
-    if ($script:copies -eq 1) { throw 'Interrupted' }
+    if ($script:copies -eq 1) {
+        $script:partial = Join-Path $CompatibilityReport.Folder 'partial.vhdx'
+        Set-Content -LiteralPath $script:partial -Value 'unchanged'
+        throw 'Interrupted'
+    }
+    $script:localDisk = Join-Path $CompatibilityReport.Folder 'copy.vhdx'
+    Set-Content -LiteralPath $script:localDisk -Value 'copy'
+    $script:attachment = $script:localDisk
     $script:registered = [pscustomobject]@{ Path = $CompatibilityReport.Folder; Id = [guid]::NewGuid(); State = 'Off' }
+    if ($script:copies -eq 2) { throw 'Interrupted after registration' }
     $script:registered
 }
-function Get-VMHardDiskDrive { param($VM) [pscustomobject]@{ Path = (Join-Path $VM.Path 'disk.vhdx') } }
+function Get-VMHardDiskDrive { param($VM) [pscustomobject]@{ Path = $script:attachment } }
+function Get-VHD {
+    param($Path)
+    if ($Path -ne $script:localDisk) { throw 'A disk outside the copy was opened' }
+    [pscustomobject]@{ ParentPath = $script:parentDisk }
+}
 function Set-VM { param($VM,$AutomaticStartAction) if ($VM.Id -eq $script:original) { throw 'Source edited' } }
 function Get-VMNetworkAdapter {}
 
@@ -34,6 +47,9 @@ $disks = Join-Path $export 'Virtual Hard Disks'
 $original = [guid]::NewGuid()
 $copies = 0
 $registered = $null
+$partial = $null
+$localDisk = $null
+$parentDisk = $null
 $marker = Join-Path $destination 'neighbor'
 $vmcx = Join-Path $config "$original.vmcx"
 $vhd = Join-Path $disks 'disk.vhdx'
@@ -45,16 +61,32 @@ try {
     catch { if ($_.Exception.Message -notlike '*outside*') { throw } }
     try { Copy-LinuxExport $export $destination; throw 'Expected interruption' }
     catch { if ($_.Exception.Message -ne 'Interrupted') { throw } }
+    try { Copy-LinuxExport $export $destination; throw 'Expected interruption after registration' }
+    catch { if ($_.Exception.Message -ne 'Interrupted after registration') { throw } }
     $result = Copy-LinuxExport $export $destination
+    $attachment = $vhd
+    try { Copy-LinuxExport $export $destination; throw 'Accepted a disk from the export' }
+    catch { if ($_.Exception.Message -notlike '*outside its folder*') { throw } }
+    $attachment = $localDisk
+    $parentDisk = $vhd
+    try { Copy-LinuxExport $export $destination; throw 'Accepted a parent in the export' }
+    catch { if ($_.Exception.Message -notlike '*outside its folder*') { throw } }
+    $parentDisk = $localDisk
+    try { Copy-LinuxExport $export $destination; throw 'Accepted a circular chain' }
+    catch { if ($_.Exception.Message -notlike '*invalid virtual disk chain*') { throw } }
+    $parentDisk = $null
+    $result.State = 'Running'
     $retry = Copy-LinuxExport $export $destination
     if ($copies -ne 2 -or $result.Id -eq $original -or $result.Id -ne $retry.Id) { throw 'Incorrect identity or retry' }
-    foreach ($path in $marker,$vmcx,$vhd) {
+    foreach ($path in $marker,$vmcx,$vhd,$partial) {
         if ((Get-Content -LiteralPath $path) -ne 'unchanged') { throw 'Fixture modified' }
     }
     'Export copy and retry tests passed.'
 } finally {
     $record = Join-Path $testRoot "import-$original.json"
-    foreach ($path in $vmcx,$vhd,$marker,$record,"$record.lock") {
+    if ($localDisk) { Remove-Item -LiteralPath $localDisk }
+    if ($partial) { Remove-Item -LiteralPath $partial }
+    foreach ($path in $vmcx,$vhd,$marker,$record,"$record.lock","$record.tmp") {
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path }
     }
     foreach ($folder in (Get-ChildItem -LiteralPath $destination -Directory -Filter 'HWM-copy-*')) {

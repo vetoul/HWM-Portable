@@ -14,6 +14,38 @@ function Get-ExportFiles([string]$Folder) {
     }
 }
 
+function Confirm-CopyDisks($Vm, [string]$Folder) {
+    $drives = @(Get-VMHardDiskDrive -VM $Vm)
+    if (!$drives.Count) { throw 'No virtual disks are attached to the copy.' }
+    foreach ($drive in $drives) {
+        $path = $drive.Path
+        $seen = @{}
+        # A checkpoint may be local even when its parent still belongs to the export.
+        do {
+            if (!$path -or !(Test-WithinFolder $path $Folder)) {
+                throw 'The copy references a disk outside its folder. Check the attachment in Hyper-V Manager.'
+            }
+            $file = Get-Item -LiteralPath $path -Force -ErrorAction Stop
+            if ($file.PSIsContainer -or $seen.ContainsKey($file.FullName)) { throw 'Invalid virtual disk chain.' }
+            $seen[$file.FullName] = $true
+            if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'The copied disk is a link.' }
+            $null = Test-VmDestination $file.DirectoryName 0
+            $path = (Get-VHD -Path $file.FullName -ErrorAction Stop).ParentPath
+        } while ($path)
+    }
+}
+
+function Save-ImportRecord([string]$Path, $Record) {
+    # The previous record is how a retry finds a VM registered by an interrupted import.
+    $temp = $Path + '.tmp'
+    $Record | ConvertTo-Json | Set-Content -LiteralPath $temp -Encoding UTF8 -ErrorAction Stop
+    if (Test-Path -LiteralPath $Path) {
+        [IO.File]::Replace($temp, $Path, [NullString]::Value)
+    } else {
+        [IO.File]::Move($temp, $Path)
+    }
+}
+
 function Copy-LinuxExport([string]$Source, [string]$Destination) {
     $sourceRoot = Get-Item -LiteralPath $Source
     if (!$sourceRoot.PSIsContainer -or $sourceRoot.PSProvider.Name -ne 'FileSystem') {
@@ -49,6 +81,7 @@ function Copy-LinuxExport([string]$Source, [string]$Destination) {
             if ($existing.Count -gt 1) { throw 'Multiple VMs found in the copy. Inspect Hyper-V Manager.' }
             if ($prior.Id) {
                 if ($existing.Count -ne 1 -or $existing[0].Id -ne $prior.Id) { throw 'The imported VM moved or changed.' }
+                Confirm-CopyDisks $existing[0] $prior.Folder
                 return $existing[0]
             }
             if ($existing.Count -eq 1) { $copy = $existing[0] }
@@ -59,7 +92,7 @@ function Copy-LinuxExport([string]$Source, [string]$Destination) {
             $null = Test-VmDestination $root ([long]$bytes + 2GB)
             $folder = Join-Path $root ('HWM-copy-' + [guid]::NewGuid().ToString('N'))
             $prior = @{ Source = $sourceRoot.FullName; Root = $root; Folder = $folder; Id = $null }
-            $prior | ConvertTo-Json | Set-Content -LiteralPath $record -Encoding UTF8
+            Save-ImportRecord $record $prior
             New-Item -ItemType Directory -Path $folder | Out-Null
             $plan = Compare-VM -Path $configs[0].FullName -Copy -GenerateNewId -VirtualMachinePath $folder `
                 -SmartPagingFilePath $folder -SnapshotFilePath $folder -VhdSourcePath $diskFolder -VhdDestinationPath $folder
@@ -73,17 +106,14 @@ function Copy-LinuxExport([string]$Source, [string]$Destination) {
         if ($copy.Id -eq $sourceId -or !(Test-WithinFolder $copy.Path $prior.Folder) -or $copy.State -ne 'Off') {
             throw 'Expected a new, powered-off copy in the selected location. Inspect Hyper-V Manager.'
         }
-        $disks = @(Get-VMHardDiskDrive -VM $copy)
-        if (!$disks.Count -or ($disks | Where-Object { !$_.Path -or !(Test-WithinFolder $_.Path $prior.Folder) })) {
-            throw 'The copy references disks outside its folder. Leave it powered off.'
-        }
+        Confirm-CopyDisks $copy $prior.Folder
         Set-VM -VM $copy -AutomaticStartAction Nothing
         foreach ($adapter in (Get-VMNetworkAdapter -VM $copy)) {
             Disconnect-VMNetworkAdapter -VMNetworkAdapter $adapter
             Set-VMNetworkAdapter -VMNetworkAdapter $adapter -DynamicMacAddress
         }
         $prior.Id = $copy.Id.ToString()
-        $prior | ConvertTo-Json | Set-Content -LiteralPath $record -Encoding UTF8
+        Save-ImportRecord $record $prior
         $copy
     } finally { $lock.Dispose() }
 }
