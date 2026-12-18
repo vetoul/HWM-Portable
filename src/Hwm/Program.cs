@@ -1,3 +1,4 @@
+using System.ServiceProcess;
 using System.Text.Json;
 using System.Windows;
 using Hwm.Host;
@@ -9,6 +10,11 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args is ["--service"])
+        {
+            ServiceBase.Run(new HostService());
+            return 0;
+        }
         if (args is ["--check"] or ["--check", _])
             return Check(args.ElementAtOrDefault(1));
         if (args.Length != 0) return 2;

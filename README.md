@@ -4,9 +4,17 @@
 
 ## Try the host check
 
-With the .NET 10 SDK on Windows x64, run `dotnet run --project src/Hwm`. Review Hyper-V readiness, memory, adapters and fixed drives. Choose a populated folder and use **Check again** to refresh the readings. The check creates no files in that folder and changes no Windows features.
+Extract a locally built Windows x64 package and open **Hwm.exe**. The package includes the runtime. You can also run `dotnet run --project src/Hwm` from a checkout with the .NET 10 SDK.
 
-For a local JSON summary, run `dotnet run --project src/Hwm -- --check` with an optional absolute folder path. The summary omits machine names, adapter names and paths. An unmet prerequisite appears in `Status`. An invalid folder returns exit code 1.
+Review Hyper-V readiness, memory, adapters and fixed drives. Choose a populated folder and use **Check again** to refresh the readings. The check creates no files in that folder and changes no Windows features.
+
+From the extracted folder, run `.\Hwm.exe --check | ConvertFrom-Json` for a local summary. To check a folder, pass its absolute path after `--check`. The summary omits machine names, adapter names and paths. An unmet prerequisite appears in `Status`. An invalid folder returns exit code 1.
+
+### Optional Windows service
+
+The host check works on its own. To observe readiness before sign-in, run `.\Service.ps1 Install` from the extracted package in an elevated Windows PowerShell window. This copies the executable to Program Files and starts **HwmPortable** as LocalService with automatic startup. It checks Hyper-V once a minute and records the initial status and changes in the Windows Application event log under **HwmPortable**, event 100.
+
+Run `.\Service.ps1 Remove` from the same package to remove the observer. Remove an older build before installing a new one.
 
 ## Project goals
 
@@ -57,6 +65,9 @@ On Windows x64 with the .NET 10 SDK, run the following from the repository root.
 
 ```powershell
 dotnet test Hwm.slnx -c Release
+.\scripts\Package.ps1
 ```
+
+The package script writes `artifacts/Hwm-Portable-win-x64.zip` and prints its SHA-256 digest. Transfer the ZIP to the test PC and compare it with the result of `Get-FileHash` before extracting.
 
 Keep each change reviewable. Explain why it matters and how you tested it. Use synthetic data in tests. Keep credentials, network addresses, machine names, local paths, and raw diagnostic output out of commits and public reports.

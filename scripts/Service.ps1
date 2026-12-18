@@ -1,0 +1,65 @@
+#requires -Version 5.1
+#requires -RunAsAdministrator
+[CmdletBinding()]
+param([Parameter(Mandatory)][ValidateSet('Install', 'Remove')][string]$Action)
+
+$ErrorActionPreference = 'Stop'
+$name = 'HwmPortable'
+$folder = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'HWM Portable'
+$exe = Join-Path $folder 'Hwm.exe'
+$command = '"' + $exe + '" --service'
+$service = Get-CimInstance -ClassName Win32_Service -Filter "Name='$name'"
+
+if ($service -and ($service.PathName -cne $command -or $service.StartName -ine 'NT AUTHORITY\LocalService')) {
+    throw 'A different service already has this name.'
+}
+if ((Test-Path -LiteralPath $folder) -and ((Get-Item -LiteralPath $folder -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    throw 'The service directory must not be a link.'
+}
+
+function Remove-Observer {
+    $registered = Get-Service -Name $name -ErrorAction SilentlyContinue
+    if ($registered) {
+        Stop-Service -Name $name
+        $registered.Dispose()
+        & "$env:SystemRoot\System32\sc.exe" delete $name
+        if ($LASTEXITCODE) { throw 'Service removal failed.' }
+    }
+    if ([Diagnostics.EventLog]::LogNameFromSourceName($name, '.') -eq 'Application') {
+        [Diagnostics.EventLog]::DeleteEventSource($name)
+    }
+    if (Test-Path -LiteralPath $exe) { Remove-Item -LiteralPath $exe }
+    if ((Test-Path -LiteralPath $folder) -and !(Get-ChildItem -LiteralPath $folder -Force)) {
+        [IO.Directory]::Delete($folder)
+    }
+}
+
+if ($Action -eq 'Remove') {
+    if ($service) { Remove-Observer }
+    return
+}
+
+$source = Join-Path $PSScriptRoot 'Hwm.exe'
+if (!(Test-Path -LiteralPath $source -PathType Leaf)) { throw 'Run this script from the extracted package.' }
+if ($service) {
+    if ((Get-FileHash $source).Hash -ne (Get-FileHash $exe).Hash) {
+        throw 'Remove the previous service before installing another version.'
+    }
+    Start-Service -Name $name
+    return
+}
+if ((Test-Path -LiteralPath $folder) -or [Diagnostics.EventLog]::SourceExists($name)) {
+    throw 'The install folder or event source already exists. Check its ownership before retrying.'
+}
+
+New-Item -ItemType Directory -Path $folder | Out-Null
+try {
+    Copy-Item -LiteralPath $source -Destination $exe
+    [Diagnostics.EventLog]::CreateEventSource($name, 'Application')
+    $account = [pscredential]::new('NT AUTHORITY\LocalService', [Security.SecureString]::new())
+    New-Service -Name $name -DisplayName 'HWM Portable' -BinaryPathName $command -Credential $account -StartupType Automatic | Out-Null
+    Start-Service -Name $name
+} catch {
+    Remove-Observer
+    throw
+}
