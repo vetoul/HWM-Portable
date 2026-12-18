@@ -7,6 +7,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 . "$PSScriptRoot\VirtualMachine.ps1"
 . "$PSScriptRoot\Guest.ps1"
+. "$PSScriptRoot\Import-Linux.ps1"
 
 function Read-Number([string]$Label, [int]$Default, [int]$Minimum, [int]$Maximum) {
     do {
@@ -73,10 +74,33 @@ function Start-FreshInstall {
     }
 }
 
+function Start-ExportCopy {
+    $source = Read-LocalPath 'Trusted full export folder containing Virtual Machines and Virtual Hard Disks'
+    $root = $Folder
+    if (!$root) { $root = Read-LocalPath 'Existing destination folder' }
+    Write-Host "Copy $source to a new folder in $root. The original export stays intact."
+    if ((Read-Host 'Type COPY to import or resume') -cne 'COPY') { return }
+    $vm = Copy-LinuxExport $source $root
+    Write-Host "Copy $($vm.Name) | ID $($vm.Id) | $($vm.State)"
+    if ($vm.State -eq 'Off') {
+        Write-Host 'The new copy starts disconnected. Check for duplicate guest addresses and SSH keys before connecting it.'
+        $adapters = @(Get-VMNetworkAdapter -VM $vm)
+        if ($adapters.Count -ne 1) { Write-Host 'Configure networking in Hyper-V Manager. Then attach the registered VM.'; return }
+        if ((Read-Host 'Type CONNECT to choose a virtual switch and start this copy, or Enter to finish later') -cne 'CONNECT') { return }
+        $switches = @(Get-VMSwitch | Sort-Object Name)
+        $index = Select-Option 'Virtual switch' @($switches | ForEach-Object { "$($_.Name) ($($_.SwitchType))" })
+        Connect-VMNetworkAdapter -VMNetworkAdapter $adapters[0] -SwitchName $switches[$index].Name
+        Start-VM -VM $vm
+        $null = Read-Host 'Press Enter once Linux is ready for SSH'
+    }
+    Connect-LinuxVm (Get-VM -Id $vm.Id)
+}
+
 try {
     Import-Module Hyper-V
     if ((Get-Service vmms).Status -ne 'Running') { throw 'Start Hyper-V Virtual Machine Management and retry.' }
-    $mode = Select-Option 'Setup' @('Create a Linux VM', 'Finish an installation', 'Verify Linux integration', 'Managed guests')
+    $mode = Select-Option 'Setup' @('Create a Linux VM', 'Finish an installation', 'Verify or attach a registered VM',
+        'Copy a full Hyper-V export', 'Managed guests')
     if ($mode -eq 0) {
         Start-FreshInstall
     } elseif ($mode -eq 1) {
@@ -87,9 +111,12 @@ try {
             Complete-LinuxInstall $vm
         }
     } elseif ($mode -eq 2) {
-        $pending = @(Get-VM | Where-Object { Test-Path -LiteralPath (Join-Path (Get-SetupFolder) "$($_.Id).json") })
-        $index = Select-Option 'Installed guest' @($pending | ForEach-Object { "$($_.Name) ($($_.State))" })
+        $pending = @(Get-VM | Sort-Object Name)
+        $index = Select-Option 'Installed guest' @($pending | ForEach-Object { "$($_.Name) ($($_.State)) | $($_.Id)" })
         Connect-LinuxVm $pending[$index]
+        $null = Read-Host 'Press Enter to close'
+    } elseif ($mode -eq 3) {
+        Start-ExportCopy
         $null = Read-Host 'Press Enter to close'
     } else {
         Show-ManagedGuests

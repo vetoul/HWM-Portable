@@ -26,9 +26,17 @@ Only type **CREATE** when you are ready to create a new Generation 2 VM. Use the
 
 If creation stops partway through, check Hyper-V Manager and the destination folder before retrying. Setup refuses to reuse an existing VM name or overwrite a populated VM directory.
 
+### Use an existing VM
+
+For a registered Linux VM, start it from its installed disk, detach any ISO and select **Verify or attach a registered VM**. Match the ID shown in Hyper-V. This preserves the VM and its disks in place. Pairing installs the guest helper and changes the budget for standard services. Keep your current boot settings by pressing Enter at the optional startup prompt.
+
+For a trusted, powered-off full export, select **Copy a full Hyper-V export** and choose the folder containing both Virtual Machines and Virtual Hard Disks. Select a destination outside the export. **COPY** asks Hyper-V for a new ID and separate configuration and disks. The copy starts with networking disconnected. Before connecting, use an isolated switch or resolve duplicate network addresses, machine identity and SSH keys in the clone. Remove an inherited HWM pairing inside the clone before pairing it independently.
+
+Retry the same source and destination after interruption. HWM reuses the registered copy or leaves incomplete files untouched and starts a new folder. Check Hyper-V Manager before removing abandoned folders yourself. If pairing fails, retry the registered VM directly. Standalone virtual disks are outside this pilot.
+
 ### Verify Linux integration
 
-Install the Windows service from the extracted package first. Once Linux is running from disk, open **Set up Linux** again and choose **Verify Linux integration**. You need Windows OpenSSH and a systemd guest with cgroup v2, Python 3, sudo and an OpenSSH server with SFTP. Use the VM console to read the guest address and Ed25519 host key fingerprint. Use a stable address or DHCP reservation.
+Install the Windows service from the extracted package first. Once Linux is running from disk, open **Set up Linux** again and choose **Verify or attach a registered VM**. You need Windows OpenSSH and a systemd guest with cgroup v2, Python 3, sudo and an OpenSSH server with SFTP. Use the VM console to read the guest address and Ed25519 host key fingerprint. Use a stable address or DHCP reservation.
 
 Review the service budget before typing **PAIR**. The installer pins the SSH host key before asking you to authenticate. It uses your administrator login only during setup. A separate, restricted SSH key lets the Windows service request either budget. The key and pairing details stay in a protected directory under Program Files.
 
@@ -90,6 +98,7 @@ On Windows x64 with the .NET 10 SDK, run the following from the repository root.
 ```powershell
 dotnet test Hwm.slnx -c Release
 .\tests\VirtualMachine.Tests.ps1
+.\tests\Import.Tests.ps1
 python -B tests/test_policy.py
 .\scripts\Package.ps1
 ```
