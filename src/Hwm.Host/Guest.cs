@@ -78,6 +78,9 @@ public static class Guest
         client.HostKeyReceived += (_, e) => e.CanTrust = config.Fingerprint == Fingerprint(e.HostKey);
 
         await client.ConnectAsync(timeout.Token);
+        // A policy change may wait for systemd to reload units for up to 25s.
+        // Keep the shorter connection deadline for unreachable guests.
+        timeout.CancelAfter(TimeSpan.FromSeconds(35));
         using var command = client.CreateCommand(server ? "server" : "desktop");
         await command.ExecuteAsync(timeout.Token);
         if (command.ExitStatus != 0 || command.Result.Length > 4096) throw new InvalidDataException();

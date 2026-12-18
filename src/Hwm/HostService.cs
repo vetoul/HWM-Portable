@@ -44,9 +44,10 @@ internal sealed class HostService : ServiceBase
         HyperVStatus? last = null;
         bool? lastMode = null;
         int? failures = null;
-        long nextCheck = 0, nextGuest = 0;
+        long nextCheck = 0;
         try
         {
+            await using var checks = new GuestChecks(UpdateGuestsAsync);
             do
             {
                 var now = Environment.TickCount64;
@@ -62,17 +63,15 @@ internal sealed class HostService : ServiceBase
                 var presence = now < Interlocked.Read(ref protectUntil) ? true : SessionPolicy.IsSignedIn();
                 if (presence.HasValue) dark = !presence.Value;
                 bool server = policy.ShouldUseServer(presence, now);
-                if (lastMode == server && now < nextGuest) continue;
                 if (lastMode != server)
                     EventLog.WriteEntry(server ? "Server Mode requested." : "Windows priority requested.",
                         EventLogEntryType.Information, 101);
                 lastMode = server;
-                var failed = await UpdateGuestsAsync(server, cancellation);
+                if (await checks.PollAsync(server, now, cancellation) is not int failed) continue;
                 if (failures != failed && (failed > 0 || failures > 0))
                     EventLog.WriteEntry(failed > 0 ? $"Guests awaiting verification: {failed}." : "Guest checks recovered.",
                         failed > 0 ? EventLogEntryType.Warning : EventLogEntryType.Information, 102);
                 failures = failed;
-                nextGuest = now + (failed == 0 ? 30000 : 15000);
             } while (await timer.WaitForNextTickAsync(cancellation));
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
@@ -100,6 +99,7 @@ internal sealed class HostService : ServiceBase
             try { return (await Guest.ApplyAsync(folder, server, cancellation)).Boot; }
             catch (Exception) { return Guid.Empty; }
         }));
+        if (cancellation.IsCancellationRequested) return 0;
         for (int i = 0; i < folders.Length; i++)
         {
             if (checks[i] == Guid.Empty) continue;
