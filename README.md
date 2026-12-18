@@ -38,7 +38,9 @@ For a registered Linux VM, start it from its installed disk, detach any ISO and 
 
 For a trusted, powered-off full export, select **Copy a full Hyper-V export** and choose the folder containing both Virtual Machines and Virtual Hard Disks. Select a destination outside the export. **COPY** asks Hyper-V for a new ID and separate configuration and disks. The copy starts with networking disconnected. Before connecting, use an isolated switch or resolve duplicate network addresses, machine identity and SSH keys in the clone. Remove an inherited HWM pairing inside the clone before pairing it independently.
 
-Retry the same source and destination after interruption. HWM reuses the registered copy or leaves incomplete files untouched and starts a new folder. Check Hyper-V Manager before removing abandoned folders yourself. If pairing fails, retry the registered VM directly. Standalone virtual disks are outside this pilot.
+Retry the same source and destination after interruption. HWM reuses the registered copy or leaves incomplete files untouched and starts a new folder. On each retry it checks that all attached disks and their parents are inside the copy. If a disk points back to the original export, keep the copy powered off and review its disk chain in Hyper-V Manager.
+
+Check Hyper-V Manager before removing abandoned folders yourself. If pairing fails, retry the registered VM directly. Standalone virtual disks are outside this pilot.
 
 ### Verify Linux integration
 

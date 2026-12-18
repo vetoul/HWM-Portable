@@ -4,7 +4,9 @@ Use a spare Windows x64 PC and disposable test guests. Build with the [README](.
 
 ## Evidence so far
 
-The candidate built from revision `a1526a4` passed 15 .NET tests, two Windows PowerShell suites and eight Python policy tests. The build came from a clean source archive. The second PC ran the self-contained package without a development kit. All nine extracted files matched their build hashes. A separate read-only check matched all 40 Hyper-V calls to parameter sets in the Windows PowerShell module. The checks below include tests during development and on the candidate.
+The candidate built from revision `f8b1cf4` passed 15 .NET tests, two Windows PowerShell suites and eight Python policy tests. The build came from a clean source archive. The second PC ran the self-contained package without a development kit and passed both PowerShell suites. All nine extracted files matched their build hashes. A separate read-only check matched all 41 Hyper-V calls to parameter sets in the Windows PowerShell module.
+
+The guest and lighting checks below used the same executable and helper files as this candidate. Only the import script changed in the package since `a1526a4`.
 
 Hyper-V was unavailable on the second PC. To exercise Linux integration independently, we ran disposable Ubuntu 24.04, Debian 13 and Fedora 45 cloud images under software emulation with isolated networking. We tested the Windows pairing functions and installed service directly. These checks bypassed the Hyper-V wizard, installer media and virtual switch.
 
@@ -17,7 +19,7 @@ Hyper-V was unavailable on the second PC. To exercise Linux integration independ
 | Guest restart | Passed in emulation | The Windows service detected a changed boot ID and recovered after each guest reboot. The Linux timer came back enabled and active. The candidate service also reconnected to an existing Debian pairing after an upgrade. |
 | Resource policy | Partial | Each guest retained the signed-in limits across a systemd reload and restored its original limits on request. Debian reapplied the signed-in budget 108 seconds after its last Server Mode request. |
 | Workload continuity | Partial | All 12 probes succeeded as Ubuntu changed budgets in both directions with the same boot ID. We requested those changes directly. A real Windows session change, Hyper-V memory reclaim and the combined performance test remain open. |
-| Existing VM and copy | Partial | Simulated a failed copy and successful retry. Actual Hyper-V attachment, export and interruption remain unverified. |
+| Existing VM and copy | Partial | Simulated interruptions before and after registration. Retries preserved partial files, the export and its neighbors. HWM rejected an external disk, an external parent and a circular chain. Live Hyper-V attachment and import remain unverified. |
 | Lighting | Partial | The packaged scan detected Aura lights. The provider accepted an identification request and returned control. Physical results and sign-out behavior need visual confirmation. |
 | Combined rehearsal | Unverified | Hyper-V is still required for the live scenarios below. |
 
