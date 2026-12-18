@@ -1,6 +1,14 @@
 # HWM Portable
 
-> **Early development.** Work has started on Windows host discovery. No installer or public release is available yet.
+> **Early development.** The first build checks a Windows host and a storage folder. VM installation, resource policies, and lighting are still planned.
+
+## Try the host check
+
+With the .NET 10 SDK on Windows x64, run `dotnet run --project src/Hwm`. Review Hyper-V readiness, memory, adapters and fixed drives. Choose a populated folder and use **Check again** to refresh the readings. The check creates no files in that folder and changes no Windows features.
+
+For a local JSON summary, run `dotnet run --project src/Hwm -- --check` with an optional absolute folder path. The summary omits machine names, adapter names and paths. An unmet prerequisite appears in `Status`. An invalid folder returns exit code 1.
+
+## Project goals
 
 The goal of **HWM Portable** is to keep a Linux server running on the Windows PC you use for work or gaming. Windows would get priority while you’re signed in. When you sign out, Linux could use more of the machine without restarting or interrupting your services.
 

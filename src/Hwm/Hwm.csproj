@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <ApplicationIcon>../../assets/brand/Hwm.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Product>HWM Portable</Product>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Hwm.Tests" />
+    <ProjectReference Include="../Hwm.Host/Hwm.Host.csproj" />
+    <Page Include="../../assets/brand/HwmMark.xaml" Link="Assets/HwmMark.xaml" />
+    <Page Include="../../assets/dashboard/*.xaml" Link="Assets/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

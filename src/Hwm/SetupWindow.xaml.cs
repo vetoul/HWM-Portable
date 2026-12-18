@@ -1,0 +1,108 @@
+using System.Windows;
+using System.Windows.Media;
+using Hwm.Host;
+using Microsoft.Win32;
+
+namespace Hwm;
+
+public partial class SetupWindow : Window
+{
+    private string? folder;
+
+    public SetupWindow()
+    {
+        InitializeComponent();
+        Loaded += async (_, _) => await RefreshAsync();
+    }
+
+    private static string Size(double? bytes) => bytes.HasValue
+        ? $"{bytes.Value / (1L << 30):N1} GiB" : "Unavailable";
+
+    private async void RefreshClick(object sender, RoutedEventArgs e) => await RefreshAsync();
+
+    private async Task RefreshAsync()
+    {
+        RefreshButton.IsEnabled = ChooseButton.IsEnabled = false;
+        RefreshButton.Content = "Checking…";
+        try
+        {
+            var host = await Task.Run(WindowsHost.Scan);
+            ShowInventory(host);
+            await CheckFolderAsync();
+        }
+        catch (Exception)
+        {
+            StatusTitle.Text = "Host check incomplete";
+            StatusDetail.Text = "Windows could not finish the check. Try again or review the Windows management services.";
+            StatusDot.Fill = (Brush)FindResource("AccentBrush");
+        }
+        finally
+        {
+            RefreshButton.Content = "Check again";
+            RefreshButton.IsEnabled = ChooseButton.IsEnabled = true;
+        }
+    }
+
+    internal void ShowInventory(Inventory host)
+    {
+        ShowHyperV(host.HyperV);
+        Installed.Text = Size(host.Memory.Installed);
+        Available.Text = Size(host.Memory.Available);
+        Usable.Text = Size(host.Memory.Usable);
+        Adapters.ItemsSource = host.Adapters?.Select(adapter => new
+        {
+            adapter.Name,
+            Status = adapter.Connected ? "Connected" : "Offline"
+        });
+        NetworkNote.Text = host.Adapters switch
+        {
+            null => "Adapter details unavailable",
+            [] => "No adapters detected",
+            _ when host.Switches is { Length: > 0 } => "Virtual switches · " + string.Join(", ", host.Switches),
+            _ when host.Switches is not null => "No virtual switches visible to this account",
+            _ => "Virtual switches unavailable"
+        };
+        Volumes.ItemsSource = host.Volumes.Select(v => new
+        {
+            v.Root,
+            Detail = $"{Size(v.Free)} free of {Size(v.Capacity)}",
+            Used = v.Capacity > 0 ? 1 - (double)v.Free / v.Capacity : 0
+        });
+    }
+
+    private void ShowHyperV(HyperV hyperV)
+    {
+        StatusTitle.Text = hyperV.Status switch
+        {
+            HyperVStatus.Ready => "Hyper-V is running",
+            HyperVStatus.NotInstalled => "Enable Hyper-V",
+            HyperVStatus.FirmwareDisabled => "Enable CPU virtualization",
+            HyperVStatus.Unsupported => "Check CPU support",
+            HyperVStatus.ToolsMissing => "Install Hyper-V tools",
+            HyperVStatus.HypervisorInactive => "Check hypervisor startup",
+            HyperVStatus.ManagementStopped => "Start VM management",
+            _ => "Check Hyper-V availability"
+        };
+        StatusDetail.Text = hyperV.Guidance;
+        StatusDot.Fill = (Brush)FindResource(hyperV.Status == HyperVStatus.Ready ? "ReadyBrush" : "AccentBrush");
+    }
+
+    private async void ChooseClick(object sender, RoutedEventArgs e)
+    {
+        var picker = new OpenFolderDialog { Title = "Choose an existing VM storage folder" };
+        if (picker.ShowDialog(this) != true) return;
+        folder = picker.FolderName;
+        RefreshButton.IsEnabled = ChooseButton.IsEnabled = false;
+        try { await CheckFolderAsync(); }
+        finally { RefreshButton.IsEnabled = ChooseButton.IsEnabled = true; }
+    }
+
+    private async Task CheckFolderAsync()
+    {
+        if (folder is null) return;
+        var check = await Task.Run(() => StorageFolder.Check(folder));
+        FolderLabel.Text = folder;
+        FolderLabel.ToolTip = folder;
+        FolderDetail.Text = check.Problem ?? $"{Size(check.FreeBytes)} available in this folder";
+    }
+}

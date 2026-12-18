@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Hwm/Hwm.csproj" />
     <Project Path="src/Hwm.Host/Hwm.Host.csproj" />
   </Folder>
   <Folder Name="/tests/">

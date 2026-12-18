@@ -1,3 +1,4 @@
+using System.IO;
 using Hwm.Host;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
