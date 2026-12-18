@@ -19,6 +19,20 @@ internal static class Program
             return Check(args.ElementAtOrDefault(1));
         if (args is ["--verify-guest", var folder])
             return VerifyGuest(folder);
+        if (args is ["--check-lights"])
+        {
+            try
+            {
+                using var controller = new AuraController();
+                var zones = controller.Scan();
+                using var output = Console.OpenStandardOutput();
+                JsonSerializer.Serialize(output, new { Zones = zones.Length });
+                return 0;
+            }
+            catch (Exception) { return 1; }
+        }
+        if (args is ["--lighting"])
+            return new Application().Run(new LightingWindow());
         if (args.Length != 0) return 2;
 
         return new Application().Run(new SetupWindow());

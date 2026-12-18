@@ -48,6 +48,17 @@ After verification, type **AUTO** to opt into Hyper-V startup before sign-in. **
 
 HWM checks for a standard Windows desktop every three seconds. Locking the desktop keeps Windows priority. After 15 seconds without a desktop it requests Server Mode, restoring the original limits. It renews this request every 30 seconds. If contact stops, the guest timer restores Windows priority within about two minutes. An external limit change stops automatic writes until you resolve the conflict. The Windows Application log records mode changes (101), guest failures and recovery (102) and verified boots (103).
 
+## Lighting
+
+The first lighting provider uses the installed ASUS Aura SDK. HWM does not install drivers. Use `.\Hwm.exe --check-lights | ConvertFrom-Json` for a read-only count. A reported LED can represent several physical lights or an unused output.
+
+1. Install the Windows service. Choose **Lighting** in the app and allow elevation to manage the machine-wide profile.
+2. Select one or more rows and choose **Identify**. Selected lights turn white for four seconds. The rest go dark, then the previous profile or vendor control resumes.
+3. Select lights that respond together, enter a name and choose **Set group**. Use **Select group** to select those lights again.
+4. Use **Toggle always off** on selected rows to exclude them from desktop color and identification. Enter a color such as `#FFCCAF`, then choose **Apply & save**. Changes apply to every listed controller. All zones go dark after sign-out and the service restores the saved color on sign-in, except for **Always off** zones.
+
+If the device list changes, scan again and review the mapping. The service reports requests and controller failures in Application event 104. Choose **Use vendor control** to clear the profile and hand control back to Aura. HWM cannot enforce exceptions while its service is stopped or another app controls the lights.
+
 ## Project goals
 
 The goal of **HWM Portable** is to keep a Linux server running on the Windows PC you use for work or gaming. Windows would get priority while you’re signed in. When you sign out, Linux could use more of the machine without restarting or interrupting your services.

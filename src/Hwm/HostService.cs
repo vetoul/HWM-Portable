@@ -12,6 +12,8 @@ internal sealed class HostService : ServiceBase
     private readonly Dictionary<string, Guid> boots = new();
     private long protectUntil;
     private Task? observer;
+    private Thread? lights;
+    private volatile bool dark = true;
 
     public HostService()
     {
@@ -22,6 +24,11 @@ internal sealed class HostService : ServiceBase
 
     protected override void OnStart(string[] args)
     {
+        lights = new Thread(() => LightingWorker.Run(() => dark, (text, failed) =>
+            EventLog.WriteEntry(text, failed ? EventLogEntryType.Warning : EventLogEntryType.Information, 104),
+            stopping.Token)) { IsBackground = true };
+        lights.SetApartmentState(ApartmentState.STA);
+        lights.Start();
         observer = Task.Run(() => ObserveAsync(stopping.Token));
     }
 
@@ -53,6 +60,7 @@ internal sealed class HostService : ServiceBase
                 }
 
                 var presence = now < Interlocked.Read(ref protectUntil) ? true : SessionPolicy.IsSignedIn();
+                if (presence.HasValue) dark = !presence.Value;
                 bool server = policy.ShouldUseServer(presence, now);
                 if (lastMode == server && now < nextGuest) continue;
                 if (lastMode != server)
@@ -109,6 +117,7 @@ internal sealed class HostService : ServiceBase
         if (disposing)
         {
             stopping.Cancel();
+            lights?.Join(TimeSpan.FromSeconds(3));
             observer?.Wait(TimeSpan.FromSeconds(5));
             stopping.Dispose();
         }

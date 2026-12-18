@@ -71,8 +71,11 @@
                 <TextBlock Text="HWM Portable" Style="{StaticResource Note}"/>
             </StackPanel>
         </DockPanel>
-        <TextBlock DockPanel.Dock="Bottom" Margin="2,14,0,0" Style="{StaticResource Note}"
-                   Text="The host check is read-only. Linux setup opens a separate administrator window."/>
+        <DockPanel DockPanel.Dock="Bottom" Margin="2,14,0,0">
+            <Button Content="Lighting…" Click="LightingClick" DockPanel.Dock="Right" Margin="12,0,0,0"/>
+            <TextBlock VerticalAlignment="Center" Style="{StaticResource Note}"
+                       Text="Host checks are read-only. Linux and lighting setup open as administrator."/>
+        </DockPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
                 <Border CornerRadius="20" Background="{StaticResource DuskLandscape}" Padding="24,18">

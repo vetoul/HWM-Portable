@@ -92,6 +92,17 @@ public partial class SetupWindow : Window
         StatusDot.Fill = (Brush)FindResource(hyperV.Status == HyperVStatus.Ready ? "ReadyBrush" : "AccentBrush");
     }
 
+    private void LightingClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--lighting")
+                { UseShellExecute = true, Verb = "runas" })?.Dispose();
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { }
+        catch (Win32Exception) { MessageBox.Show(this, "Could not open lighting setup."); }
+    }
+
     private void LinuxClick(object sender, RoutedEventArgs e)
     {
         var script = Path.Join(AppContext.BaseDirectory, "Setup-Linux.ps1");
