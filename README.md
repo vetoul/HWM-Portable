@@ -1,6 +1,6 @@
 # HWM Portable
 
-> **Planning only.** Development of the public edition has not started. No source code, installer, or release is available yet.
+> **Early development.** Work has started on Windows host discovery. No installer or public release is available yet.
 
 The goal of **HWM Portable** is to keep a Linux server running on the Windows PC you use for work or gaming. Windows would get priority while you’re signed in. When you sign out, Linux could use more of the machine without restarting or interrupting your services.
 
@@ -31,7 +31,7 @@ For fresh installs and imported copies, you’ll choose a folder on an existing 
 
 ## Roadmap
 
-Each milestone includes a planned test on a second PC. None have been run yet.
+Each milestone has an acceptance test on a second PC. The table describes the target behavior.
 
 | Milestone | What the second PC must demonstrate |
 | --- | --- |
@@ -45,4 +45,10 @@ Each milestone includes a planned test on a second PC. None have been run yet.
 
 ## Development approach
 
-This repository will have its own development history and releases. Contributions should focus on one reviewable change at a time, explain why it matters, and describe how it was tested. Keep credentials, personal identifiers, and machine-specific settings out of commits and public test reports.
+On Windows x64 with the .NET 10 SDK, run the following from the repository root.
+
+```powershell
+dotnet test Hwm.slnx -c Release
+```
+
+Keep each change reviewable. Explain why it matters and how you tested it. Use synthetic data in tests. Keep credentials, network addresses, machine names, local paths, and raw diagnostic output out of commits and public reports.

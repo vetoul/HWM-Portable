@@ -1,0 +1,28 @@
+# Build products and per-user IDE files
+bin/
+obj/
+artifacts/
+TestResults/
+.vs/
+.idea/
+*.user
+*.suo
+
+# Local configuration, diagnostics and virtual machines
+.local/
+.env
+.env.*
+*.local.json
+*.log
+*.dmp
+*.pfx
+*.pem
+*.key
+*.pub
+*.iso
+*.vhd*
+*.avhd*
+*.vmcx
+*.vmrs
+*.vmgs
+*.zip

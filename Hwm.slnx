@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Hwm.Host/Hwm.Host.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Hwm.Tests/Hwm.Tests.csproj" />
+  </Folder>
+</Solution>
