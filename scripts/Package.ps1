@@ -11,6 +11,9 @@ dotnet publish (Join-Path $root 'src\Hwm') -c Release -r win-x64 --self-containe
 if ($LASTEXITCODE) { throw 'Windows publish failed.' }
 
 # Package only the documented entry points, even when reusing the output folder.
-$files = @((Join-Path $stage 'Hwm.exe'), (Join-Path $PSScriptRoot 'Service.ps1'))
+$files = @((Join-Path $stage 'Hwm.exe'))
+foreach ($item in 'Service.ps1','Setup-Linux.ps1','VirtualMachine.ps1','Installers.json') {
+    $files += Join-Path $PSScriptRoot $item
+}
 Compress-Archive -LiteralPath $files -DestinationPath $zip -Force
 Get-FileHash -LiteralPath $zip -Algorithm SHA256

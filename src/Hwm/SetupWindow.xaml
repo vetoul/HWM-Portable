@@ -61,6 +61,9 @@
     </Window.Resources>
     <DockPanel Margin="26,20" TextElement.FontFamily="{StaticResource InterfaceFont}">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,18">
+            <Button x:Name="LinuxButton" DockPanel.Dock="Right" Content="Set up Linux…" Click="LinuxClick"
+                    Background="{StaticResource AccentBrush}" Foreground="{StaticResource SelectedInkBrush}"
+                    Margin="10,0,0,0" IsEnabled="False"/>
             <Button x:Name="RefreshButton" DockPanel.Dock="Right" Content="Check again" Click="RefreshClick"/>
             <Image Source="{StaticResource HwmMark}" Width="46" Height="46" Margin="0,0,12,0"/>
             <StackPanel VerticalAlignment="Center">
@@ -69,7 +72,7 @@
             </StackPanel>
         </DockPanel>
         <TextBlock DockPanel.Dock="Bottom" Margin="2,14,0,0" Style="{StaticResource Note}"
-                   Text="Read-only check. Your files and Windows settings stay unchanged."/>
+                   Text="The host check is read-only. Linux setup opens a separate administrator window."/>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
                 <Border CornerRadius="20" Background="{StaticResource DuskLandscape}" Padding="24,18">

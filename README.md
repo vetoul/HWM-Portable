@@ -1,6 +1,6 @@
 # HWM Portable
 
-> **Early development.** The first build checks a Windows host and a storage folder. VM installation, resource policies, and lighting are still planned.
+> **Early development.** Host discovery is available for testing. The Ubuntu installation wizard is experimental and still needs a live installation test.
 
 ## Try the host check
 
@@ -15,6 +15,14 @@ From the extracted folder, run `.\Hwm.exe --check | ConvertFrom-Json` for a loca
 The host check works on its own. To observe readiness before sign-in, run `.\Service.ps1 Install` from the extracted package in an elevated Windows PowerShell window. This copies the executable to Program Files and starts **HwmPortable** as LocalService with automatic startup. It checks Hyper-V once a minute and records the initial status and changes in the Windows Application event log under **HwmPortable**, event 100.
 
 Run `.\Service.ps1 Remove` from the same package to remove the observer. Remove an older build before installing a new one.
+
+## Ubuntu installation pilot
+
+Choose an existing storage folder, then select **Set up Linux**. This opens an elevated Windows PowerShell wizard. Review the proposed memory limits, disk size, and existing virtual switch. The wizard checks the installer against the exact size and SHA-256 digest in `scripts/Installers.json`. You can supply the matching ISO or let setup download it.
+
+Only type **CREATE** when you are ready to create a new Generation 2 VM. Use the virtual disk in the installer. Enable OpenSSH, create an administrator with sudo access, and shut down the guest at the end of installation. Type **BOOT** to detach the ISO and start from disk. If you closed the wizard, choose **Finish an installation**. This step only accepts pending installations whose disk and media still match.
+
+If creation stops partway through, check Hyper-V Manager and the destination folder before retrying. Setup refuses to reuse an existing VM name or overwrite a populated VM directory.
 
 ## Project goals
 
@@ -65,6 +73,7 @@ On Windows x64 with the .NET 10 SDK, run the following from the repository root.
 
 ```powershell
 dotnet test Hwm.slnx -c Release
+.\tests\VirtualMachine.Tests.ps1
 .\scripts\Package.ps1
 ```
 

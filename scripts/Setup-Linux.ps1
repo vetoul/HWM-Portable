@@ -1,0 +1,85 @@
+#requires -Version 5.1
+#requires -RunAsAdministrator
+[CmdletBinding()]
+param([string]$Folder)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+. "$PSScriptRoot\VirtualMachine.ps1"
+
+function Read-Number([string]$Label, [int]$Default, [int]$Minimum, [int]$Maximum) {
+    do {
+        $answer = Read-Host "$Label ($Minimum to $Maximum, Enter for $Default)"
+        if (!$answer) { return $Default }
+        if ($answer -match '^\d{1,5}$' -and [int]$answer -ge $Minimum -and [int]$answer -le $Maximum) {
+            return [int]$answer
+        }
+    } while ($true)
+}
+
+function Select-Option([string]$Label, [array]$Choices) {
+    if (!$Choices.Count) { throw "No choices available for $Label." }
+    for ($i = 0; $i -lt $Choices.Count; $i++) { Write-Host "  $($i+1). $($Choices[$i])" }
+    (Read-Number $Label 1 1 $Choices.Count) - 1
+}
+
+function Read-LocalPath([string]$Label) {
+    (Read-Host $Label).Trim().Trim('"')
+}
+
+function Start-FreshInstall {
+    $catalog = @(Get-Content -LiteralPath "$PSScriptRoot\Installers.json" -Raw | ConvertFrom-Json)
+    $index = Select-Option 'Installer' @($catalog | ForEach-Object { $_.Label })
+    $entry = $catalog[$index]
+    $name = Read-Host 'New VM name'
+    $root = $Folder
+    if (!$root) { $root = Read-LocalPath 'Existing folder for VM storage' }
+
+    $installed = (Get-CimInstance Win32_PhysicalMemory | Measure-Object Capacity -Sum).Sum
+    $available = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory * 1KB
+    $plan = Get-MemoryPlan $installed $available
+    Write-Host "Suggested signed-in service target $($plan.TargetGiB) GiB | Server Mode VM maximum $($plan.MaximumGiB) GiB"
+    Write-Host 'The target is shared by Linux services. Assigned VM memory can take time to fall after sign-in.'
+    $max = Read-Number 'VM maximum in GiB' $plan.MaximumGiB 4 $plan.LargestGiB
+    $target = Read-Number 'Signed-in service target in GiB' ([Math]::Min($max-1,$plan.TargetGiB)) 1 ($max-1)
+    $disk = Read-Number 'Dynamic virtual disk in GiB' 48 24 2048
+    $switches = @(Get-VMSwitch | Sort-Object Name)
+    $network = Select-Option 'Existing virtual switch' @($switches | ForEach-Object { "$($_.Name) ($($_.SwitchType))" })
+    $switch = $switches[$network].Name
+
+    $iso = Read-LocalPath "Path to $([IO.Path]::GetFileName($entry.Url)) or Enter to download it"
+    $bytes = ($disk + $max + 2) * 1GB
+    if (!$iso) { $bytes += $entry.Bytes }
+    $root = Test-VmDestination $root $bytes
+    Write-Host "Create $name in $root on $switch with a $disk GiB disk, $target GiB target and $max GiB maximum."
+    if ((Read-Host 'Type CREATE to proceed') -cne 'CREATE') { return }
+    if (!$iso) { $iso = Get-Installer $root $entry }
+    $vm = New-LinuxVm -Name $name -Folder $root -Iso $iso -Entry $entry -Switch $switch `
+        -MaximumGiB $max -StartupGiB $plan.StartupGiB -TargetGiB $target -DiskGiB $disk
+    Write-Host 'Install Linux on the new virtual disk. Enable OpenSSH and create a user with sudo.'
+    Write-Host 'Shut the guest down once installation finishes. Return here to boot from disk.'
+    Start-Process -FilePath "$env:SystemRoot\System32\vmconnect.exe" -ArgumentList '.', $vm.Name
+    if ((Read-Host 'Type BOOT once the guest is off, or press Enter to finish later') -ceq 'BOOT') {
+        Complete-LinuxInstall $vm
+    }
+}
+
+try {
+    Import-Module Hyper-V
+    if ((Get-Service vmms).Status -ne 'Running') { throw 'Start Hyper-V Virtual Machine Management and retry.' }
+    $mode = Select-Option 'Setup' @('Create a Linux VM', 'Finish an installation')
+    if ($mode -eq 0) {
+        Start-FreshInstall
+    } else {
+        $name = Read-Host 'Name of the VM created by setup'
+        if ($name -notmatch '^[a-z0-9][a-z0-9_-]{0,47}$') { throw 'Enter the exact VM name.' }
+        $vm = Get-VM -Name $name
+        if ((Read-Host "Type BOOT to eject the installer and start $($vm.Name) from disk") -ceq 'BOOT') {
+            Complete-LinuxInstall $vm
+        }
+    }
+} catch {
+    Write-Warning $_.Exception.Message
+    $null = Read-Host 'Press Enter to close'
+    exit 1
+}
