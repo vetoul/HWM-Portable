@@ -83,9 +83,30 @@ try {
     $created = New-LinuxVm 'fixture' $testRoot $media $entry 'switch' 6 2 3 24
     Assert-True ($created.State -eq 'Running' -and $ceiling -eq 6GB -and $boot -eq $media) 'Installer boot'
     Assert-True ((Get-PendingInstall $created).TargetGiB -eq 3) 'Changed target'
+
+    function Get-VMNetworkAdapter { [pscustomobject]@{ IPAddresses = @([ipaddress]::Loopback.ToString()) } }
+    Confirm-GuestAddress $created ([ipaddress]::Loopback)
+    Assert-Fails { Confirm-GuestAddress $created ([ipaddress]::Any) } '*does not match*'
+
+    $verified = Join-Path $testRoot ([guid]::NewGuid().ToString())
+    $stage = "$verified.pending"
+    [IO.Directory]::CreateDirectory($stage) | Out-Null
+    function Read-VerifiedGuest { throw 'Rejected' }
+    Assert-Fails { Complete-Pairing $stage $verified } 'Rejected'
+    Assert-True ((Test-Path -LiteralPath $stage) -and !(Test-Path -LiteralPath $verified)) 'Failed enrollment stayed pending'
+    function Read-VerifiedGuest { [pscustomobject]@{ TotalMiB = 2048; AvailableMiB = 1024 } }
+    Complete-Pairing $stage $verified
+    Assert-True ((Test-Path -LiteralPath $verified) -and !(Test-Path -LiteralPath $stage)) 'Verified after retry'
+    Assert-Fails { Complete-Pairing $stage $verified } '*already managed*'
     Assert-True ((Get-Content $marker) -eq 'preserve') 'Neighboring file changed'
     'VM setup tests passed.'
 } finally {
+    foreach ($variable in 'stage','verified') {
+        $path = Get-Variable -Name $variable -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+        if ($path -and (Test-Path -LiteralPath $path) -and (Split-Path -Parent $path) -eq $testRoot) {
+            [IO.Directory]::Delete($path)
+        }
+    }
     $child = Join-Path $testRoot 'HWM-fixture'
     if (Test-Path -LiteralPath $child) { [IO.Directory]::Delete($child) }
     foreach ($file in $marker, $media) { if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file } }

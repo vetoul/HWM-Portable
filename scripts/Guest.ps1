@@ -71,12 +71,27 @@ function Install-GuestPolicy($Config, [string]$User) {
     }
 }
 
-function Complete-Pairing([string]$Stage, [string]$Destination) {
+function Read-VerifiedGuest([string]$Stage) {
     $reading = & "$PSScriptRoot\Hwm.exe" --verify-guest $Stage | Out-String
     if ($LASTEXITCODE -or !$reading.Trim()) { throw 'Restricted SSH, identity or budget verification failed. Retry integration.' }
-    $sample = $reading | ConvertFrom-Json
+    $reading | ConvertFrom-Json
+}
+
+function Complete-Pairing([string]$Stage, [string]$Destination) {
+    if (Test-Path -LiteralPath $Destination) { throw 'This VM is already managed.' }
+    $sample = Read-VerifiedGuest $Stage
+    if (!$sample -or $sample.TotalMiB -le 0) { throw 'No live guest memory reading.' }
     [IO.Directory]::Move($Stage, $Destination)
     Write-Host "Verified. Linux reports $($sample.AvailableMiB) MiB available of $($sample.TotalMiB) MiB."
+}
+
+function Confirm-GuestAddress($Vm, [ipaddress]$Address) {
+    $reported = @(Get-VMNetworkAdapter -VM $Vm | ForEach-Object { $_.IPAddresses } |
+        Where-Object { $_ -and ([ipaddress]$_).AddressFamily -eq 'InterNetwork' })
+    if ($reported.Count -and $reported -notcontains $Address.ToString()) {
+        throw 'This address does not match the selected VM. Check the VM console and retry.'
+    }
+    if (!$reported.Count) { Write-Warning 'Hyper-V has no address for this VM. Verify both address and key in its console.' }
 }
 
 function Connect-LinuxVm($Vm) {
@@ -100,6 +115,7 @@ function Connect-LinuxVm($Vm) {
     Write-Host 'Use the Hyper-V console to run ip -4 address and ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub'
     $address = [ipaddress]::Parse((Read-Host 'Guest IPv4 address'))
     if ($address.AddressFamily -ne 'InterNetwork' -or [ipaddress]::IsLoopback($address)) { throw 'Use a reachable guest IPv4 address.' }
+    Confirm-GuestAddress $Vm $address
     $fingerprint = (Read-Host 'Paste the SHA256 fingerprint from the VM console').Trim()
     if ($fingerprint -cnotmatch '^SHA256:[A-Za-z0-9+/]{43}$') { throw 'Expected a SHA256 fingerprint.' }
     $user = Read-Host 'Linux administrator account for installation only'
@@ -124,6 +140,9 @@ function Connect-LinuxVm($Vm) {
         $config | ConvertTo-Json | Set-Content -LiteralPath 'guest.json' -Encoding ASCII
         Install-GuestPolicy $config $user
     } finally { Pop-Location }
+    $running = Get-VM -Id $Vm.Id
+    $null = Confirm-DiskBoot $running
+    Confirm-GuestAddress $running $address
     Complete-Pairing $stage $destination
     if ($Vm.AutomaticStartAction -ne 'Start' -and
         (Read-Host 'Type AUTO to start this VM at Windows boot, or Enter to keep current startup') -ceq 'AUTO') {
