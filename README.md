@@ -1,6 +1,6 @@
 # HWM Portable
 
-> **Early development.** Host discovery is available for testing. The Ubuntu installation wizard is experimental and still needs a live installation test.
+> **Development build.** The setup paths below are available for testing. Full installations and reboot recovery still need validation on Hyper-V.
 
 ## Try the host check
 
@@ -16,9 +16,11 @@ The host check works on its own. To observe readiness before sign-in, run `.\Ser
 
 Run `.\Service.ps1 Remove` from the same package to remove the Windows service. Remove an older build before installing a new one. Pairings survive this step for upgrades.
 
-## Ubuntu installation pilot
+## Linux installation pilot
 
-Choose an existing storage folder, then select **Set up Linux**. This opens an elevated Windows PowerShell wizard. Review the proposed memory limits, disk size, and existing virtual switch. The wizard checks the installer against the exact size and SHA-256 digest in `scripts/Installers.json`. You can supply the matching ISO or let setup download it.
+Choose an existing storage folder, then select **Set up Linux**. This opens an elevated Windows PowerShell wizard. Choose Ubuntu Server LTS, Debian stable or Fedora Server. Review the proposed memory limits, disk size and existing virtual switch. Supply the matching ISO or let setup download it. Both paths check the exact size and SHA-256 digest in `scripts/Installers.json`. If a mirror changes releases, the check fails until the catalog is updated. Network installers also need Internet access inside the VM.
+
+For **Custom ISO**, choose an x64 installer compatible with Generation 2 and Microsoft UEFI CA Secure Boot. Verify the displayed digest independently before typing **TRUST**. This path uses the same disk, memory and enrollment checks.
 
 Only type **CREATE** when you are ready to create a new Generation 2 VM. Use the virtual disk in the installer. Enable OpenSSH, create an administrator with sudo access, and shut down the guest at the end of installation. Type **BOOT** to detach the ISO and start from disk. If you closed the wizard, choose **Finish an installation**. This step only accepts pending installations whose disk and media still match.
 

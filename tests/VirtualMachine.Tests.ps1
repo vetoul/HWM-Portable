@@ -17,6 +17,12 @@ function Assert-Fails([scriptblock]$Action, [string]$Pattern) {
     throw "Expected failure matching $Pattern"
 }
 
+$catalog = Get-Content -LiteralPath "$PSScriptRoot\..\scripts\Installers.json" -Raw | ConvertFrom-Json
+Assert-True (($catalog.Id -join ',') -eq 'ubuntu,debian,fedora') 'Installer selection order'
+foreach ($item in $catalog) {
+    Assert-True ($item.Url -match '^https://.+\.iso$' -and $item.Sha256 -match '^[a-f0-9]{64}$' -and $item.Bytes -gt 0) 'Media pin'
+}
+
 foreach ($total in 8, 12, 16, 24, 32, 64, 128) {
     $plan = Get-MemoryPlan ($total * 1GB) 4GB
     Assert-True ($plan.TargetGiB -lt $plan.MaximumGiB) 'The guest needs room outside the service target.'
@@ -35,6 +41,8 @@ try {
     $entry = @{ Bytes = (Get-Item $media).Length; Sha256 = (Get-FileHash $media).Hash }
     Assert-True ((Confirm-Installer $media $entry) -eq $media) 'Matching installer'
     Set-Content -LiteralPath $media -Value 'altered'
+    Assert-True ((Confirm-Installer $media $null) -eq $media) 'Custom installer'
+    Assert-Fails { Confirm-Installer $marker $null } '*installer ISO*'
     Assert-Fails { Confirm-Installer $media $entry } '*does not match*'
     Assert-Fails { Test-VmDestination $testRoot ([long]::MaxValue) } '*Insufficient*'
     Assert-True ((Test-VmDestination $testRoot 1) -eq $testRoot) 'Populated destination'

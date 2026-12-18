@@ -5,5 +5,19 @@
     "Url": "https://releases.ubuntu.com/24.04/ubuntu-24.04.5-live-server-amd64.iso",
     "Sha256": "97f3d7ffb032c3eb3b23d2c8be9cc76e60c2c1f2c0146ba5ba9fe01cafae0fd8",
     "Bytes": 4080486400
+  },
+  {
+    "Id": "debian",
+    "Label": "Debian stable",
+    "Url": "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
+    "Sha256": "3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e",
+    "Bytes": 794820608
+  },
+  {
+    "Id": "fedora",
+    "Label": "Fedora Server",
+    "Url": "https://download.fedoraproject.org/pub/fedora/linux/releases/45/Server/x86_64/iso/Fedora-Server-netinst-x86_64-45-1.4.iso",
+    "Sha256": "a1e916f139a05955b943cf183b020780cca9c399b02b8f5ec4354c9e5c1dff1a",
+    "Bytes": 1272281088
   }
 ]

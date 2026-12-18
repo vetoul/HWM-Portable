@@ -29,9 +29,10 @@ function Read-LocalPath([string]$Label) {
 }
 
 function Start-FreshInstall {
-    $catalog = @(Get-Content -LiteralPath "$PSScriptRoot\Installers.json" -Raw | ConvertFrom-Json)
-    $index = Select-Option 'Installer' @($catalog | ForEach-Object { $_.Label })
-    $entry = $catalog[$index]
+    $catalog = Get-Content -LiteralPath "$PSScriptRoot\Installers.json" -Raw | ConvertFrom-Json
+    $labels = @($catalog | ForEach-Object { $_.Label }) + 'Custom ISO'
+    $index = Select-Option 'Installer' $labels
+    $entry = if ($index -lt $catalog.Count) { $catalog[$index] }
     $name = Read-Host 'New VM name'
     $root = $Folder
     if (!$root) { $root = Read-LocalPath 'Existing folder for VM storage' }
@@ -48,7 +49,14 @@ function Start-FreshInstall {
     $network = Select-Option 'Existing virtual switch' @($switches | ForEach-Object { "$($_.Name) ($($_.SwitchType))" })
     $switch = $switches[$network].Name
 
-    $iso = Read-LocalPath "Path to $([IO.Path]::GetFileName($entry.Url)) or Enter to download it"
+    if ($entry) {
+        $iso = Read-LocalPath "Path to $([IO.Path]::GetFileName($entry.Url)) or Enter to download it"
+    } else {
+        $iso = Confirm-Installer (Read-LocalPath 'Local Linux installer ISO') $null
+        Write-Host 'Custom media is outside the verified catalog. Check this SHA256 with the publisher.'
+        Write-Host (Get-FileHash -Algorithm SHA256 -LiteralPath $iso).Hash
+        if ((Read-Host 'Type TRUST to use this image') -cne 'TRUST') { return }
+    }
     $bytes = ($disk + $max + 2) * 1GB
     if (!$iso) { $bytes += $entry.Bytes }
     $root = Test-VmDestination $root $bytes
