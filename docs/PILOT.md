@@ -4,26 +4,36 @@ Use a spare Windows x64 PC and disposable test guests. Build with the [README](.
 
 ## Evidence so far
 
-The candidate built from revision `f8b1cf4` passed 15 .NET tests, two Windows PowerShell suites and eight Python policy tests. The build came from a clean source archive. The second PC ran the self-contained package without a development kit and passed both PowerShell suites. All nine extracted files matched their build hashes. A separate read-only check matched all 41 Hyper-V calls to parameter sets in the Windows PowerShell module.
+Revision `be0675f` passed 23 .NET tests, both Windows PowerShell suites and eight Python policy tests from a clean source archive. The second PC ran the self-contained package after a ZIP digest check. Earlier builds also passed the PowerShell suites on that PC.
 
-The guest and lighting checks below used the same executable and helper files as this candidate. Only the import script changed in the package since `a1526a4`.
+The install and sign-out tests used builds through `7acc6c0`. Build `fe6405a` included the Aura worker and upgrade fixes. We used a physical Windows PC with Hyper-V, Generation 2 guests, Secure Boot and the Default Switch. We called the same setup actions and functions as the app. Test-only installer answers supplied a Linux administrator and SSH key. The package does not include those answers. Entering every installer setting by hand remains untested.
 
-Hyper-V was unavailable on the second PC. To exercise Linux integration independently, we ran disposable Ubuntu 24.04, Debian 13 and Fedora 45 cloud images under software emulation with isolated networking. We tested the Windows pairing functions and installed service directly. These checks bypassed the Hyper-V wizard, installer media and virtual switch.
-
-| Check | Result | Evidence or remaining work |
+| Check | Result | Observations |
 | --- | --- | --- |
-| Host discovery | Passed | Compared memory, networks and fixed drive space with Windows. A failed folder check recovered and a neighboring file stayed intact. Missing Hyper-V was reported. |
-| Windows service | Passed | Checked automatic startup configuration, LocalService identity, signed-in state and event reporting. Earlier builds also passed repeat install and removal. |
-| Installation media | Passed | Checked SHA-256 and size on the second PC for Ubuntu Server 24.04.5 LTS, Debian 13.8 netinst and Fedora Server 45 netinst (1.4). Each image passed custom ISO selection. |
-| Guest enrollment | Partial | HWM rejected an incorrect fingerprint for each guest, then accepted the Ed25519 fingerprint from its console. We checked restricted access, live limits, memory readings and duplicate rejection. |
-| Guest restart | Passed in emulation | The Windows service detected a changed boot ID and recovered after each guest reboot. The Linux timer came back enabled and active. The candidate service also reconnected to an existing Debian pairing after an upgrade. |
-| Resource policy | Partial | Each guest retained the signed-in limits across a systemd reload and restored its original limits on request. Debian reapplied the signed-in budget 108 seconds after its last Server Mode request. |
-| Workload continuity | Partial | All 12 probes succeeded as Ubuntu changed budgets in both directions with the same boot ID. We requested those changes directly. A real Windows session change, Hyper-V memory reclaim and the combined performance test remain open. |
-| Existing VM and copy | Partial | Simulated interruptions before and after registration. Retries preserved partial files, the export and its neighbors. HWM rejected an external disk, an external parent and a circular chain. Live Hyper-V attachment and import remain unverified. |
-| Lighting | Partial | The packaged scan detected Aura lights. The provider accepted an identification request and returned control. Physical results and sign-out behavior need visual confirmation. |
-| Combined rehearsal | Unverified | Hyper-V is still required for the live scenarios below. |
+| Host discovery | Passed | Compared memory, networks and fixed drive space with Windows. HWM reported missing Hyper-V, then detected it after activation. A failed folder check recovered and a neighboring file stayed intact. |
+| Linux setup | Passed | Opened all five pages in the package with managed and unmanaged VMs present. Verified guest counts against Hyper-V. The regression test covers missing memory targets in Windows PowerShell. |
+| Windows service | Passed | Verified LocalService, automatic startup, event reporting, removal and upgrade with an existing pairing. |
+| Ubuntu Server 24.04.5 LTS | Passed | Changed both suggested memory settings. Installed, detached the ISO, started from disk and verified the guest. A new DHCP lease after reboot exposed a reconnect issue. The updated service found the enrolled guest and verified its boot and policy. |
+| Fedora Server 45 netinst (1.4) | Passed | Installed and booted from disk. After a guest reboot, pinned SSH, the policy timer and signed-in limits recovered. |
+| Debian 13.8 netinst | Passed | Booted without the ISO. The service recovered after the guest restarted on a different DHCP lease. We confirmed the new boot ID, pinned SSH, live limits and active timer. |
+| Custom ISO | Passed with Fedora media | All three images passed media selection. HWM rejected an incorrect digest before creating a VM or folder. A separate Fedora Server 45 netinst (1.4) installation passed disk boot, pairing and guest reboot checks. |
+| Enrollment | Passed on all three distributions | A mismatched fingerprint failed before registration. The console fingerprint worked, and a second attachment was refused. |
+| Existing VM and copy | Passed | Interrupted setup after recording the destination, before import. A retry imported the powered-off export with a new ID and separate disks. A second retry returned the same copy. Source and marker hashes matched. Attaching the registered copy kept its ID. |
+| Windows priority | Passed under light load | Signing out restored the original CPU and memory limits. After sign-in the service restored the two-core quota and 2 GiB pressure threshold. Earlier emulation checks covered systemd reloads and missed renewals. |
+| Lighting | Passed on tested hardware | The operator confirmed the case stayed dark. Both peripherals went dark at sign-out and only the enabled device returned to its saved color. **Identify next** skipped the excluded device and restored the profile. Individual case LED positions remain unmapped. |
+| Unattended startup | Pending | Verify SSH, the guest service and lighting after restarting Windows, before the first desktop session. |
 
-## Run the remaining checks
+### Startup and recovery
+
+The first restart restored a locked Windows desktop. We could not count it as an unattended boot. Ubuntu booted and answered the workload check, but a native failure while applying Aura settings terminated the Windows service. We moved Aura into a separate process and deferred hardware access during startup. In a follow-up test, stopping only the Aura worker left the guest controller running with the same process ID. The replacement worker reapplied the saved lighting within 31 seconds.
+
+### What the workload test measured
+
+The Ubuntu copy ran a small service in `system.slice` during a real Windows sign-out and sign-in. All 130 checks over 13 minutes succeeded, including 14 in Server Mode. The guest boot ID stayed constant. Assigned memory stayed at the 2 GiB minimum before sign-out and through the first two minutes back on the desktop. The test verified both policy changes. It did not demonstrate how quickly Hyper-V reclaims memory from a busy guest.
+
+A warm Windows file hash took a median of 302.1 ms before the workload and 304.6 ms during it, across seven runs per condition. Another guest was installing during this exercise. Treat these as a responsiveness check on one machine. Game performance and high memory pressure remain unmeasured.
+
+## Repeat the checks
 
 ### 1. Install one guest at a time
 
@@ -72,4 +82,4 @@ Attach an unpaired registered guest. Confirm that its ID stays unchanged. Separa
 
 Identify the lights one selection at a time, name a group and mark one responding light **Always off**. Choose a visible color. Repeat the sign-out test under load. Check that all lights are dark while signed out, the chosen color returns on sign-in and the excluded light stays dark. Missing hardware means the relevant test remains unverified.
 
-Finally, save work and restart Windows with the test VM configured for automatic startup. From another machine verify SSH and the guest's normal persistent service before Windows sign-in. The transient workload is intentionally gone after a reboot. Sign in and check guest verification, limits and lighting together. Record failures separately from steps that could not be run.
+Finally, save work, sign out of Windows and use **Power → Restart** at the sign-in screen with only the intended test VM configured for automatic startup. A restart from the desktop can restore a locked session. Allow at least one minute for the Aura worker to start. From another machine verify SSH and the guest's normal persistent service before Windows sign-in. The transient workload is intentionally gone after a reboot. Sign in and check guest verification, limits and lighting together. Record failures separately from steps that could not be run.

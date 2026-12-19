@@ -1,6 +1,6 @@
 # HWM Portable
 
-> **Development build.** The setup paths below are available for testing. Full installations and reboot recovery still need validation on Hyper-V.
+> **Development build.** The [second-PC pilot](docs/PILOT.md) covers Linux installation, guest recovery and lighting on Hyper-V. Check the results and remaining tests before trying this on a machine you rely on.
 
 HWM Portable is the public edition of Hybrid Workstation Manager, based on the personal project **WindowsServerMode**. It helps you run a Linux server on a Windows PC that you also use for work or games. Standard Linux services share a smaller budget while you’re signed in. Signing out gives them more headroom without a guest restart.
 
@@ -8,7 +8,7 @@ Setup discovers the current PC. You choose an existing folder, adjust the sugges
 
 ## Try the host check
 
-Extract a locally built Windows x64 package and open **Hwm.exe**. The package includes the runtime. You can also run `dotnet run --project src/Hwm` from a checkout with the .NET 10 SDK.
+[Build the Windows x64 package](#development-approach), extract the whole ZIP and open **Hwm.exe**. Keep the scripts next to the executable. The test PC needs no .NET SDK. For development, you can also run `dotnet run --project src/Hwm` from a checkout with the .NET 10 SDK.
 
 Review Hyper-V readiness, memory, adapters and fixed drives. Choose a populated folder and use **Check again** to refresh the readings. The check creates no files in that folder and changes no Windows features.
 
@@ -18,11 +18,22 @@ From the extracted folder, run `.\Hwm.exe --check | ConvertFrom-Json` for a loca
 
 The host check works on its own. To observe readiness before sign-in, choose **Install service** in Linux setup or run `.\Service.ps1 Install` from the extracted package in an elevated Windows PowerShell window. This copies the executable to Program Files and starts **HwmPortable** as LocalService with automatic startup. It checks Hyper-V once a minute and records the initial status and changes in the Windows Application event log under **HwmPortable**, event 100.
 
-Run `.\Service.ps1 Remove` from the same package to remove the Windows service. Remove an older build before installing a new one. Pairings survive this step for upgrades.
+Run `.\Service.ps1 Remove` from the same package to remove the Windows service. For an upgrade, run the new package’s removal script before installing the new service. Pairings and lighting profiles survive removal. If a worker still has the executable open, wait for it to exit and retry removal.
 
 ## Linux installation pilot
 
-Choose an existing storage folder, then select **Set up Linux**. Windows asks for administrator access. In **Create a VM**, name your guest and choose Ubuntu Server LTS, Debian stable or Fedora Server. Review the proposed memory limits, disk size and existing virtual switch. Supply the matching ISO or let setup download it. Both paths check the exact size and SHA-256 digest in `scripts/Installers.json`. If a mirror changes releases, the check fails until the catalog is updated. Network installers also need Internet access inside the VM.
+Select **Set up Linux** and approve the Windows administrator prompt. Choose where to start in the sidebar.
+
+| What you have | Where to start |
+| --- | --- |
+| A new installation | **Create a VM** → **Finish installation** → **Attach a VM** |
+| Linux already running in Hyper-V | [**Attach a VM**](#use-an-existing-vm) |
+| A full Hyper-V export | [**Copy an export**](#use-an-existing-vm) → **Connect & start** → **Attach a VM** |
+| A verified guest | **Managed guests** to compare assigned RAM with its target and maximum |
+
+### Create a VM
+
+Choose an existing storage folder, name your guest and select Ubuntu Server LTS, Debian stable or Fedora Server. Review the proposed memory limits, disk size and existing virtual switch. Supply the matching ISO or let setup download it. Both paths check the exact size and SHA-256 digest in `scripts/Installers.json`. If a mirror changes releases, the check fails until the catalog is updated. Network installers also need Internet access inside the VM.
 
 For **Custom ISO**, choose an x64 installer compatible with Generation 2 and Microsoft UEFI CA Secure Boot. Verify the displayed digest independently with the publisher before confirming creation. This path uses the same disk, memory and enrollment checks.
 
@@ -46,7 +57,7 @@ Check Hyper-V Manager before removing abandoned folders yourself. If pairing fai
 
 ### Verify Linux integration
 
-Install the Windows service from the extracted package first. Once Linux is running from disk, open **Set up Linux** again and choose **Attach a VM**. You need Windows OpenSSH and a systemd guest with cgroup v2, Python 3, sudo and an OpenSSH server with SFTP. Use the VM console to read the guest address and Ed25519 host key fingerprint. Prefer a stable address or DHCP reservation. When a VM has one adapter and the guest address matches its local Windows neighbor entry, HWM records the adapter address at pairing. After a lease change the service can try a small number of addresses for that adapter. It still requires the original SSH host key. Remote subnets and older pairings without this information need a stable address.
+Once Linux is running from disk, choose **Attach a VM**. Select **Install service** if HWM is not running yet. You need Windows OpenSSH and a systemd guest with cgroup v2, Python 3, sudo and an OpenSSH server with SFTP. Use the VM console to read the guest address and Ed25519 host key fingerprint. Prefer a stable address or DHCP reservation. When a VM has one adapter and the guest address matches its local Windows neighbor entry, HWM records the adapter address at pairing. After a lease change the service can try a small number of addresses for that adapter. It still requires the original SSH host key. Remote subnets and older pairings without this information need a stable address.
 
 In the guest console, run these commands. Use the address of the adapter on the switch you chose and copy the `SHA256` fingerprint for **Ed25519**. The console may also list other SSH key types.
 
@@ -55,9 +66,9 @@ ip -4 address
 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 ```
 
-Enter the guest SSH port (default 22) and the fingerprint from the VM console. If your administrator key is outside the default OpenSSH location, select its local file. HWM passes this path directly to OpenSSH during setup and leaves it out of the saved pairing. Press Enter for default authentication.
+Enter the guest SSH port (default 22) and the fingerprint from the VM console. If your administrator key is outside the default OpenSSH location, select its local file. HWM passes this path directly to OpenSSH during setup and leaves it out of the saved pairing. Leave the key field blank to use the default OpenSSH login.
 
-Review the service budget and select **Verify & attach**. A terminal opens for the SSH session. The installer pins the SSH host key before asking you to authenticate. Use that terminal for SSH and sudo credentials. It uses your administrator login only during setup. A separate, restricted SSH key lets the Windows service request either budget. The key and pairing details stay in a protected directory under Program Files.
+Review the service budget and select **Verify & attach**. A terminal opens for the SSH session. The installer pins the SSH host key before asking you to authenticate. Use that terminal for SSH and sudo credentials. OpenSSH may ask you to authenticate more than once because setup uses several connections. HWM uses your administrator login only during setup. A separate, restricted SSH key lets the Windows service request either budget. The key and pairing details stay in a protected directory under Program Files.
 
 HWM verifies the enrollment, guest boot ID, live memory, CPU quota and memory pressure threshold before listing the VM as managed. If verification fails, fix the reported issue and retry on the same guest. A failed check can leave the Linux helper installed. To undo installation, copy the packaged install.sh to Linux and run `sudo bash install.sh remove`. This restores the previous limits and removes the helper, account, sudo rule and timer.
 
@@ -67,11 +78,13 @@ Select the startup checkbox during attachment to opt into Hyper-V startup before
 
 HWM checks for a standard Windows desktop every three seconds. Locking the desktop keeps Windows priority. After 15 seconds without a desktop it requests Server Mode, restoring the original limits. It renews this request every 30 seconds. If contact stops, the guest timer restores Windows priority within about two minutes. An external limit change stops automatic writes until you resolve the conflict. The Windows Application log records mode changes (101), guest failures and recovery (102) and verified boots (103).
 
+For an unattended restart, sign out first and use **Power → Restart** on the Windows sign-in screen. [Windows automatic restart sign-on](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/component-updates/winlogon-automatic-restart-sign-on--arso-) can restore a locked session when you restart from a signed-in desktop. HWM keeps Windows priority in that session. It does not change your Windows sign-in settings.
+
 HWM stores the signed-in limits in a temporary systemd configuration at `/run/systemd/system/system.slice.d/90-hwm-portable.conf`. It reloads systemd when that file changes, then checks the live CPU and memory controls. Normal renewals skip the reload. Server Mode removes the temporary file. The guest timer rechecks the budget after boot.
 
 ## Lighting
 
-The first lighting provider uses the installed ASUS Aura SDK. HWM does not install drivers. Use `.\Hwm.exe --check-lights | ConvertFrom-Json` for a read-only count. A reported LED can represent several physical lights or an unused output.
+The first lighting provider uses the installed ASUS Aura SDK. HWM does not install drivers. After a Windows boot, HWM waits until the system has been up for one minute before applying Aura settings. Case lights can show their firmware defaults during that interval. The service runs Aura in a separate process and retries after 30 seconds if that process exits unexpectedly. Guest checks continue independently. Use `.\Hwm.exe --check-lights | ConvertFrom-Json` for a read-only count. A reported LED can represent several physical lights or an unused output.
 
 1. Install the Windows service. Choose **Lighting** in the app and allow elevation to manage the machine-wide profile.
 2. Each controller has a set of lights. **Select all on device** selects the whole set. To find individual LEDs, choose **Identify next**. It skips lights marked **Always off**. Hover over a light for its original hardware label.
