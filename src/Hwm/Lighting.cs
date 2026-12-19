@@ -46,12 +46,26 @@ internal sealed record LightingProfile(Zone[] Zones, string Color)
 
 internal sealed record LightPreview(Zone[] Zones, int[] Selected, DateTimeOffset Until);
 
-internal static class LightingFiles
+internal interface ILightController : IDisposable
 {
+    Zone[] Scan();
+    void Apply(LightingProfile profile, Color[] colors);
+}
+
+internal sealed class LightingFiles(bool peripherals)
+{
+    public static readonly LightingFiles Aura = new(false);
+    public static readonly LightingFiles Peripherals = new(true);
+    public bool IsPeripheral => peripherals;
+    public string Name => peripherals ? "OpenRGB" : "ASUS Aura";
+
+    public ILightController Open(CancellationToken stopping = default) =>
+        peripherals ? new OpenRgbController(stopping) : new AuraController();
+
     private static readonly string Root = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
         "HWM Portable Lighting");
-    public static readonly string Profile = Path.Join(Root, "profile.json");
-    public static readonly string Preview = Path.Join(Root, "preview.json");
+    public string Profile => Path.Join(Root, peripherals ? "peripheral-profile.json" : "profile.json");
+    public string Preview => Path.Join(Root, peripherals ? "peripheral-preview.json" : "preview.json");
 
     public static T? Read<T>(string file) where T : class =>
         File.Exists(file) ? JsonSerializer.Deserialize<T>(File.ReadAllText(file)) : null;
@@ -70,7 +84,7 @@ internal static class LightingFiles
         finally { File.Delete(temp); }
     }
 
-    public static void Disable()
+    public void Disable()
     {
         if (!Directory.Exists(Root)) return;
         if (File.GetAttributes(Root).HasFlag(FileAttributes.ReparsePoint)) throw new IOException();

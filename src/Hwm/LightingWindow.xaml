@@ -18,6 +18,8 @@
     <DockPanel Margin="26,24" TextElement.FontFamily="{StaticResource InterfaceFont}">
         <DockPanel DockPanel.Dock="Top">
             <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Scan again" Click="ScanClick" x:Name="Scan"/>
+            <Button DockPanel.Dock="Right" VerticalAlignment="Center" x:Name="Provider" Content="Peripherals"
+                    Visibility="Collapsed" Click="ProviderClick"/>
             <StackPanel>
                 <TextBlock Text="Lighting" FontSize="25" FontWeight="SemiBold"/>
                 <TextBlock x:Name="Count" Text="Scanning ASUS Aura…" Foreground="{StaticResource FocusBrush}"/>
@@ -54,14 +56,14 @@
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="Apply &amp; save" Background="{StaticResource AccentBrush}"
                                 Foreground="{StaticResource SelectedInkBrush}" Click="ApplyClick"/>
-                        <Button DockPanel.Dock="Right" Content="Use vendor control" Click="DisableClick"/>
+                        <Button DockPanel.Dock="Right" x:Name="Disable" Content="Use vendor control" Click="DisableClick"/>
                         <TextBlock Text="Desktop color" VerticalAlignment="Center" Margin="0,0,12,0"/>
                         <Ellipse x:Name="Sample" Width="22" Height="22" Margin="0,0,9,0"/>
                         <TextBox x:Name="Hex" MaxLength="7" Width="94" TextChanged="HexChanged"
                                  HorizontalAlignment="Left" AutomationProperties.Name="Desktop color in hexadecimal"/>
                     </DockPanel>
                     <TextBlock TextWrapping="Wrap" Margin="0,12,0,0" Foreground="{StaticResource MutedBrush}"
-                               Text="Apply sets all listed lights to the desktop color except those marked Always off. All lights go dark at sign-out. Vendor control clears these settings."/>
+                               x:Name="Help" Text="Apply sets all listed lights to the desktop color except those marked Always off. All lights go dark at sign-out. Vendor control clears these settings."/>
                 </StackPanel>
             </Border>
             <TextBlock x:Name="Message" MinHeight="38" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource FocusBrush}"/>

@@ -47,7 +47,11 @@ function Remove-HwmService {
 }
 
 if ($Action -eq 'Remove') {
-    if ($service) { Remove-HwmService }
+    if ($service) {
+        $detectors = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'HWM Portable OpenRGB\detectors.json'
+        if (Test-Path -LiteralPath $detectors) { & "$PSScriptRoot\OpenRGB.ps1" Disable }
+        Remove-HwmService
+    }
     return
 }
 

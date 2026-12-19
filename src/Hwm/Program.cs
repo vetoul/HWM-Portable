@@ -12,6 +12,7 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args is ["--peripheral-worker"]) return LightingWorker.RunPeripherals();
         if (args is ["--service"])
         {
             ServiceBase.Run(new HostService());
@@ -23,11 +24,12 @@ internal static class Program
             return VerifyGuest(folder);
         if (args is ["--pin-guest"])
             return PinGuest();
-        if (args is ["--check-lights"])
+        if (args is ["--check-lights"] or ["--check-lights", "openrgb"])
         {
             try
             {
-                using var controller = new AuraController();
+                var files = args.Length == 1 ? LightingFiles.Aura : LightingFiles.Peripherals;
+                using var controller = files.Open();
                 var zones = controller.Scan();
                 using var output = Console.OpenStandardOutput();
                 JsonSerializer.Serialize(output, new { Zones = zones.Length });

@@ -24,7 +24,7 @@ internal sealed class HostService : ServiceBase
 
     protected override void OnStart(string[] args)
     {
-        lights = new Thread(() => LightingWorker.Run(() => dark, (text, failed) =>
+        lights = new Thread(() => LightingWorker.Run(LightingFiles.Aura, () => dark, (text, failed) =>
             EventLog.WriteEntry(text, failed ? EventLogEntryType.Warning : EventLogEntryType.Information, 104),
             stopping.Token)) { IsBackground = true };
         lights.SetApartmentState(ApartmentState.STA);

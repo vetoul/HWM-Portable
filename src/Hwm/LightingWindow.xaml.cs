@@ -11,40 +11,59 @@ public partial class LightingWindow : Window
 {
     private Zone[] zones = [];
 
+    private LightingFiles files = LightingFiles.Aura;
+    private readonly string auraHelp;
+
     public LightingWindow()
     {
         InitializeComponent();
+        auraHelp = Help.Text;
         Loaded += ScanClick;
+    }
+
+    private void ProviderClick(object sender, RoutedEventArgs e)
+    {
+        files = files.IsPeripheral ? LightingFiles.Aura : LightingFiles.Peripherals;
+        GroupName.Clear();
+        ScanClick(sender, e);
     }
 
     private async void ScanClick(object sender, RoutedEventArgs e)
     {
-        Scan.IsEnabled = false;
+        Scan.IsEnabled = Provider.IsEnabled = false;
+        Provider.Visibility = OpenRgbController.Installed || files.IsPeripheral ? Visibility.Visible : Visibility.Collapsed;
+        Provider.Content = files.IsPeripheral ? "ASUS Aura" : "Peripherals";
+        Disable.Content = files.IsPeripheral ? "Stop managing" : "Use vendor control";
+        Help.Text = files.IsPeripheral
+            ? "One light per keyboard or mouse. Save a desktop color first so Identify can restore it. Static colors use 50% brightness. Stopping leaves the last color on the devices."
+            : auraHelp;
         ShowLights([]);
-        Count.Text = "Scanning ASUS Aura…";
+        Count.Text = $"Scanning {files.Name}…";
         Message.Text = "";
         try
         {
             var connected = await Task.Run(() =>
             {
-                using var aura = new AuraController();
-                return aura.Scan();
+                using var controller = files.Open();
+                return controller.Scan();
             });
-            var saved = LightingFiles.Read<LightingProfile>(LightingFiles.Profile);
+            var saved = LightingFiles.Read<LightingProfile>(files.Profile);
             var match = saved?.Matches(connected) == true;
             ShowLights(match ? saved!.Zones : connected);
             Hex.Text = match ? saved!.Color : "#FFCCAF";
             if (saved != null && !match) Message.Text = "Hardware changed. Check every zone before saving a new profile.";
-            else if (zones.Length == 0) Message.Text = "No supported zones found. Check the Aura service and scan again.";
+            else if (zones.Length == 0) Message.Text = $"No supported zones found. Check {files.Name} and scan again.";
             else if (WindowsHost.IsRunning("HwmPortable") != true)
                 Message.Text = "Install the HWM Portable service to identify lights and apply settings.";
         }
         catch (Exception)
         {
             Count.Text = "Scan unavailable";
-            Message.Text = "Check that ASUS Aura is installed and its lighting service is running. Then scan again.";
+            Message.Text = files.IsPeripheral
+                ? "Check the detector selection. Use distinct keyboards or mice with Static and Off modes."
+                : "Check that ASUS Aura is installed and its lighting service is running. Then scan again.";
         }
-        finally { Scan.IsEnabled = true; }
+        finally { Scan.IsEnabled = Provider.IsEnabled = true; }
     }
 
     internal void ShowLights(Zone[] connected)
@@ -55,7 +74,7 @@ public partial class LightingWindow : Window
         view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(LightRow.Controller)));
         Rows.ItemsSource = view;
         var devices = view.Groups!.Count;
-        Count.Text = $"{devices} {(devices == 1 ? "controller" : "controllers")} · {zones.Length} lights";
+        Count.Text = (files.IsPeripheral ? "OpenRGB · " : "") + $"{devices} {(devices == 1 ? "controller" : "controllers")} · {zones.Length} lights";
     }
 
     private void SelectLights(Func<LightRow, bool> match)
@@ -150,9 +169,14 @@ public partial class LightingWindow : Window
     {
         var selection = Selected();
         if (selection.Length == 0) return;
-        Request(() => LightingFiles.Write(LightingFiles.Preview,
-            new LightPreview(zones, selection, DateTimeOffset.UtcNow.AddSeconds(4))),
-            "Requested four seconds of white light. Saved Always off lights stay dark.");
+        if (files.IsPeripheral && !System.IO.File.Exists(files.Profile))
+        {
+            Message.Text = "Apply and save a desktop color before identifying peripherals.";
+            return;
+        }
+        Request(() => LightingFiles.Write(files.Preview,
+            new LightPreview(zones, selection, DateTimeOffset.UtcNow.AddSeconds(files.IsPeripheral ? 7 : 4))),
+            "Requested a brief white light. Saved Always off lights stay dark.");
     }
 
     private void ApplyClick(object sender, RoutedEventArgs e)
@@ -162,10 +186,10 @@ public partial class LightingWindow : Window
             Message.Text = "Scan for lights and enter a color such as #FFCCAF.";
             return;
         }
-        Request(() => LightingFiles.Write(LightingFiles.Profile, new LightingProfile(zones, Hex.Text)),
+        Request(() => LightingFiles.Write(files.Profile, new LightingProfile(zones, Hex.Text)),
             "Saved. Check the lights now. Service results appear in the Application log under event 104.");
     }
 
     private void DisableClick(object sender, RoutedEventArgs e) =>
-        Request(LightingFiles.Disable, "Cleared the profile and requested vendor control. Scan again to reset the list.");
+        Request(files.Disable, files.IsPeripheral ? "Stopped managing peripherals. Your last color stays on the devices." : "Cleared the profile and requested vendor control. Scan again to reset the list.");
 }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 
 namespace Hwm;
@@ -5,9 +6,35 @@ namespace Hwm;
 // Lighting must remain responsive even when a guest is offline and SSH is timing out.
 internal static class LightingWorker
 {
-    public static void Run(Func<bool> blackout, Action<string, bool> report, CancellationToken stopping)
+    // Some USB controllers are visible to a normal local account but not LocalService.
+    // The optional task runs outside the interactive desktop, including after sign-out.
+    public static int RunPeripherals()
     {
-        AuraController? controller = null;
+        if (!OpenRgbController.Installed) return 1;
+        bool dark = true;
+        long nextPoll = 0;
+        bool Blackout()
+        {
+            var now = Environment.TickCount64;
+            if (now >= nextPoll)
+            {
+                if (SessionPolicy.IsSignedIn() is bool signedIn) dark = !signedIn;
+                nextPoll = now + 3000;
+            }
+            return dark;
+        }
+
+        Run(LightingFiles.Peripherals, Blackout, (message, failed) =>
+        {
+            EventLog.WriteEntry("HwmPortable", $"OpenRGB · {message}",
+                failed ? EventLogEntryType.Warning : EventLogEntryType.Information, 104);
+        }, CancellationToken.None);
+        return 0;
+    }
+
+    public static void Run(LightingFiles files, Func<bool> blackout, Action<string, bool> report, CancellationToken stopping)
+    {
+        ILightController? controller = null;
         bool failed = false;
         (DateTime Profile, DateTime Preview, bool Dark)? previous = null;
         DateTimeOffset until = DateTimeOffset.MaxValue;
@@ -18,17 +45,18 @@ internal static class LightingWorker
                 try
                 {
                     var now = DateTimeOffset.UtcNow;
-                    var request = (File.GetLastWriteTimeUtc(LightingFiles.Profile),
-                        File.GetLastWriteTimeUtc(LightingFiles.Preview), blackout());
+                    var request = (File.GetLastWriteTimeUtc(files.Profile),
+                        File.GetLastWriteTimeUtc(files.Preview), blackout());
                     if (request != previous || now >= until)
                     {
-                        var profile = LightingFiles.Read<LightingProfile>(LightingFiles.Profile);
-                        var preview = LightingFiles.Read<LightPreview>(LightingFiles.Preview);
+                        var profile = LightingFiles.Read<LightingProfile>(files.Profile);
+                        var preview = LightingFiles.Read<LightPreview>(files.Preview);
                         if (request.Item3 || preview?.Until <= now || preview?.Until > now.AddSeconds(10))
                             preview = null;
                         until = preview?.Until ?? DateTimeOffset.MaxValue;
                         if (preview != null)
                         {
+                            if (files.IsPeripheral && profile == null) throw new InvalidDataException();
                             // A preview cannot light a saved exception, even during unsaved edits.
                             if (profile != null && !profile.Matches(preview.Zones)) throw new InvalidDataException();
                             var zones = preview.Zones.Select((zone, i) => zone with
@@ -37,7 +65,7 @@ internal static class LightingWorker
                         }
                         if (profile != null)
                         {
-                            controller ??= new AuraController();
+                            controller ??= files.Open(stopping);
                             controller.Apply(profile, profile.Render(request.Item3, preview?.Selected));
                             report(preview != null ? "Identifying lights." :
                                 request.Item3 ? "Blackout applied." : "Desktop lighting applied.", false);
@@ -46,7 +74,7 @@ internal static class LightingWorker
                         {
                             controller.Dispose();
                             controller = null;
-                            report("Vendor control restored.", false);
+                            report($"{files.Name} control released.", false);
                         }
                         previous = request;
                         failed = false;
@@ -57,10 +85,11 @@ internal static class LightingWorker
                     controller?.Dispose();
                     controller = null;
                     previous = null;
-                    if (!failed) report("Lighting unavailable. Check Aura and rescan the connected zones.", true);
+                    if (!failed && !stopping.IsCancellationRequested)
+                        report($"Lighting unavailable. Check {files.Name} and rescan the connected zones.", true);
                     failed = true;
                 }
-                stopping.WaitHandle.WaitOne(failed ? 5000 : 400);
+                stopping.WaitHandle.WaitOne(!failed ? 400 : files.IsPeripheral ? 30000 : 5000);
             }
         }
         finally { controller?.Dispose(); }

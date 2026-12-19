@@ -81,6 +81,23 @@ The first lighting provider uses the installed ASUS Aura SDK. HWM does not insta
 
 If the device list changes, scan again and review the mapping. The service reports requests and controller failures in Application event 104. Choose **Use vendor control** to clear the profile and hand control back to Aura. HWM cannot enforce exceptions while its service is stopped or another app controls the lights.
 
+### Optional keyboard and mouse controls
+
+If you already use [OpenRGB 1.1 for Windows x64](https://openrgb.org/releases.html), prepare a dedicated OpenRGB configuration with HID safe mode on. Disable all detectors except the specific USB keyboard and mouse models you want HWM to scan. Close OpenRGB before continuing. This provider requires distinct device names with **Static** and **Off** modes.
+
+In an elevated Windows PowerShell window in the extracted package, supply the official portable ZIP and that configuration file.
+
+```powershell
+.\OpenRGB.ps1 Enable -Archive $archivePath -Settings $settingsPath
+.\Hwm.exe --check-lights openrgb | ConvertFrom-Json
+```
+
+Install the service from the same package first. Setup checks the release archive and the list of available detectors. It installs a separate copy under Program Files and imports only the detector selection. HWM uses the CLI without starting an SDK server. It does not install a hardware driver. A separate scheduled task runs at startup with limited rights under the installing account, using Windows S4U. This keeps USB control available after sign-out without storing the account credentials.
+
+Reopen **Lighting** and choose **Peripherals**. Each supported device gets one tile. Save a color before identifying a device so HWM can restore that color after the preview. The peripheral profile uses 50% brightness and has its own **Always off** exceptions. A missing peripheral does not block case lighting or guest checks.
+
+Choose **Stop managing** to clear the peripheral profile. The devices retain the last setting until you change it in another app. Run `.\OpenRGB.ps1 Disable` to remove the task and detector selection. Removing the Windows service also disables this integration. Enable it again after a service upgrade. The portable files remain in Program Files for reuse.
+
 ## Roadmap
 
 See the [pilot checklist and results](docs/PILOT.md) for the current evidence and remaining live tests. The table describes the acceptance criteria.

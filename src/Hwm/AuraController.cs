@@ -5,7 +5,7 @@ using System.Windows.Media;
 namespace Hwm;
 
 // Keep Aura's COM objects on the thread that created them. Only the service takes control.
-internal sealed class AuraController : IDisposable
+internal sealed class AuraController : ILightController
 {
     private readonly dynamic sdk;
     private readonly List<dynamic> devices = [];
