@@ -21,6 +21,27 @@ function Get-PendingInstall($Vm) {
     Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
 }
 
+function Get-LinuxVmSummary($Vm, [string]$Guests, [string]$Setup) {
+    $maximum = if ($Vm.DynamicMemoryEnabled) { $Vm.MemoryMaximum } else { $Vm.MemoryStartup }
+    $record = Join-Path $Guests "$($Vm.Id)\guest.json"
+    $pending = Join-Path $Setup "$($Vm.Id).json"
+    $managed = Test-Path -LiteralPath $record
+    # Windows PowerShell serializes an empty pipeline as {}. Unmanaged VMs
+    # need a JSON null so the desktop can distinguish them from pending installs.
+    $target = $null
+    if ($managed) {
+        $target = (Get-Content -LiteralPath $record -Raw | ConvertFrom-Json).TargetMiB / 1024
+    } elseif (Test-Path -LiteralPath $pending) {
+        $target = (Get-PendingInstall $Vm).TargetGiB
+    }
+    @{
+        Name = $Vm.Name; Id = $Vm.Id.ToString(); State = $Vm.State.ToString()
+        Managed = $managed; Target = $target; Maximum = [int]($maximum / 1MB)
+        Assigned = [int]($Vm.MemoryAssigned / 1MB); Startup = $Vm.AutomaticStartAction.ToString()
+        Cpu = [Math]::Max(50, [int]$Vm.ProcessorCount * 50)
+    }
+}
+
 function Get-MemoryPlan {
     param([long]$InstalledBytes, [long]$AvailableBytes)
 

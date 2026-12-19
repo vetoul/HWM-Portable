@@ -61,7 +61,13 @@ try {
     function Set-VMFirmware { param($VM, $FirstBootDevice) $script:boot = $FirstBootDevice.Path }
     function Start-VM { param($VM) $VM.State = 'Running' }
 
-    $fakeVm = [pscustomobject]@{ Id = [guid]::NewGuid(); State = 'Off' }
+    $fakeVm = [pscustomobject]@{
+        Id = [guid]::NewGuid(); Name = 'Guest'; State = 'Off'; AutomaticStartAction = 'Nothing'
+        DynamicMemoryEnabled = $false; MemoryStartup = 2GB; MemoryAssigned = 0; ProcessorCount = 2
+    }
+    $summary = Get-LinuxVmSummary $fakeVm $testRoot $testRoot
+    $json = $summary | ConvertTo-Json -Compress
+    Assert-True (!$summary.Managed -and $json -match '"Target":null[,}]') 'Unmanaged VM has a nullable target in desktop inventory'
     $dvd = 'other.iso'
     Assert-Fails { Complete-LinuxInstall $fakeVm } '*pending*'
     Save-PendingInstall $fakeVm 2 'system.vhdx' $media
@@ -89,6 +95,9 @@ try {
     $created = New-LinuxVm 'fixture' $testRoot $media $entry 'switch' 6 2 3 24
     Assert-True ($created.State -eq 'Running' -and $ceiling -eq 6GB -and $boot -eq $media) 'Installer boot'
     Assert-True ((Get-PendingInstall $created).TargetGiB -eq 3) 'Changed target'
+
+    $summary = Get-LinuxVmSummary $created $testRoot $testRoot
+    Assert-True (!$summary.Managed -and $summary.Target -eq 3) 'Pending VM shows its selected target'
 
     function Get-VMNetworkAdapter { [pscustomobject]@{ IPAddresses = @([ipaddress]::Loopback.ToString()) } }
     Confirm-GuestAddress $created ([ipaddress]::Loopback)

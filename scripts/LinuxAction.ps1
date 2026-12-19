@@ -23,18 +23,7 @@ function Get-SetupInventory {
     $service = Get-Service HwmPortable -ErrorAction SilentlyContinue
     $plan = try { Get-HostPlan } catch { $null }
     $vms = foreach ($vm in Get-VM | Sort-Object Name) {
-        $maximum = if ($vm.DynamicMemoryEnabled) { $vm.MemoryMaximum } else { $vm.MemoryStartup }
-        $record = Join-Path $guests "$($vm.Id)\guest.json"
-        $pending = Join-Path $setup "$($vm.Id).json"
-        $managed = Test-Path -LiteralPath $record
-        $target = if ($managed) { (Get-Content -LiteralPath $record -Raw | ConvertFrom-Json).TargetMiB / 1024 }
-                  elseif (Test-Path -LiteralPath $pending) { (Get-PendingInstall $vm).TargetGiB }
-        @{
-            Name = $vm.Name; Id = $vm.Id.ToString(); State = $vm.State.ToString()
-            Managed = $managed; Target = $target; Maximum = [int]($maximum / 1MB)
-            Assigned = [int]($vm.MemoryAssigned / 1MB); Startup = $vm.AutomaticStartAction.ToString()
-            Cpu = [Math]::Max(50, [int]$vm.ProcessorCount * 50)
-        }
+        Get-LinuxVmSummary $vm $guests $setup
     }
     @{
         Plan = $plan; Guests = @($vms); Service = ($service -and $service.Status -eq 'Running')
