@@ -31,7 +31,18 @@ The first restart restored a locked Windows desktop. We could not count it as an
 
 The Ubuntu copy ran a small service in `system.slice` during a real Windows sign-out and sign-in. All 130 checks over 13 minutes succeeded, including 14 in Server Mode. The guest boot ID stayed constant. Assigned memory stayed at the 2 GiB minimum before sign-out and through the first two minutes back on the desktop. The test verified both policy changes. It did not demonstrate how quickly Hyper-V reclaims memory from a busy guest.
 
-A warm Windows file hash took a median of 302.1 ms before the workload and 304.6 ms during it, across seven runs per condition. Another guest was installing during this exercise. Treat these as a responsiveness check on one machine. Game performance and high memory pressure remain unmeasured.
+In a separate test with Windows priority active throughout, a temporary service allocated memory in 16 MiB steps for about 70 seconds, then freed it. We set the test to pause allocations below 472 MiB of available guest memory and stop below 416 MiB. The largest allocation was 1,040 MiB. We checked the small service independently about every five seconds. All 34 probes passed with the same guest boot ID and no out-of-memory events in `system.slice`.
+
+| Sample | Linux service memory | Hyper-V assigned RAM |
+| --- | ---: | ---: |
+| Start | 384 MiB | 2,048 MiB |
+| Last sample under load | 1,299 MiB | 2,164 MiB |
+| First sample after release | 331 MiB | 2,270 MiB |
+| 96 seconds later | 331 MiB | 2,270 MiB |
+
+We continued sampling the host every five seconds. About 4 minutes 15 seconds after we observed the release, Hyper-V reported 2,048 MiB again. The 2 GiB service threshold stayed in place during the workload. This run measured voluntary release while signed in. A busy VM can take longer to return RAM after sign-in.
+
+A warm Windows file hash took a median of 302.1 ms before the workload and 304.6 ms during it, across seven runs per condition. Another guest was installing during this exercise. Treat these as a responsiveness check on one machine. Game performance and high Windows memory pressure remain unmeasured.
 
 ## Repeat the checks
 
@@ -73,6 +84,14 @@ done
 Record a baseline for a repeatable Windows task before starting the workload. For example, time `Measure-Command { Get-FileHash -LiteralPath $image }` three times on the same local ISO with a warm cache. Repeat under load. Record the median in each case. Check the assigned RAM before sign-out and after sign-in at 0, 30 and 120 seconds. A small load may leave the assignment unchanged. Do not infer a hard memory cap from the target.
 
 Save work and sign out. Keep all Windows users signed out for at least a minute. Confirm that the guest stays available and returns to its original limits. Sign in and confirm that CPU and memory controls return, the same boot ID remains and each probe still succeeds. Check the application log for failed requests. Stop the loop with Ctrl+C and end the transient unit with `sudo systemctl stop hwm-pilot` if it is still running.
+
+To check whether RAM actually returns to Windows, compare the guest's `/sys/fs/cgroup/system.slice/memory.current` with the host readings before and after the workload releases memory. These counters report bytes. In Windows PowerShell, set `$vm` to the test VM returned by `Get-VM` and run this for a single reading.
+
+```powershell
+Get-VM -Id $vm.Id | Select-Object MemoryMinimum, MemoryAssigned, MemoryDemand, MemoryMaximum
+```
+
+Use a workload you can stop independently of the service being probed. Record the first sample back at the minimum or how long you observed the VM above it. If the VM never grew, report that separately.
 
 ### 3. Test existing VMs and interruption
 
