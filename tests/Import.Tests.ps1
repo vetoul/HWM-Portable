@@ -59,6 +59,8 @@ try {
 
     try { Copy-LinuxExport $export $export; throw 'Nested copy allowed' }
     catch { if ($_.Exception.Message -notlike '*outside*') { throw } }
+    try { Copy-LinuxExport $export $destination -ExpectedId $original; throw 'Created a new VM on connect' }
+    catch { if ($_.Exception.Message -notlike '*previous copy*') { throw } }
     try { Copy-LinuxExport $export $destination; throw 'Expected interruption' }
     catch { if ($_.Exception.Message -ne 'Interrupted') { throw } }
     try { Copy-LinuxExport $export $destination; throw 'Expected interruption after registration' }
@@ -76,7 +78,9 @@ try {
     catch { if ($_.Exception.Message -notlike '*invalid virtual disk chain*') { throw } }
     $parentDisk = $null
     $result.State = 'Running'
-    $retry = Copy-LinuxExport $export $destination
+    try { Copy-LinuxExport $export $destination -ExpectedId $original; throw 'Accepted a different copy' }
+    catch { if ($_.Exception.Message -notlike '*previous copy*') { throw } }
+    $retry = Copy-LinuxExport $export $destination -ExpectedId $result.Id
     if ($copies -ne 2 -or $result.Id -eq $original -or $result.Id -ne $retry.Id) { throw 'Incorrect identity or retry' }
     foreach ($path in $marker,$vmcx,$vhd,$partial) {
         if ((Get-Content -LiteralPath $path) -ne 'unchanged') { throw 'Fixture modified' }

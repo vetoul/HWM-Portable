@@ -113,7 +113,7 @@ function Confirm-GuestAddress($Vm, [ipaddress]$Address) {
     if (!$reported.Count) { Write-Warning 'Hyper-V has no address for this VM. Verify both address and key in its console.' }
 }
 
-function Connect-LinuxVm($Vm) {
+function Connect-LinuxVm($Vm, $Details = $null) {
     $target = Confirm-DiskBoot $Vm
     $service = Get-Service HwmPortable -ErrorAction SilentlyContinue
     if (!$service -or $service.Status -ne 'Running') {
@@ -127,23 +127,31 @@ function Connect-LinuxVm($Vm) {
         $maximum = if ($Vm.DynamicMemoryEnabled) { $Vm.MemoryMaximum } else { $Vm.MemoryStartup }
         $maxTarget = [int][Math]::Floor($maximum / 1GB)
         if ($maxTarget -lt 1) { throw 'This guest needs at least 1 GiB of RAM.' }
-        $target = Read-Number 'Signed-in service target in GiB' ([Math]::Min(2,$maxTarget)) 1 $maxTarget
+        $target = if ($Details) { [int]$Details.Target } else {
+            Read-Number 'Signed-in service target in GiB' ([Math]::Min(2,$maxTarget)) 1 $maxTarget
+        }
+        if ($target -lt 1 -or $target -gt $maxTarget) { throw 'Service target exceeds the VM memory range.' }
     }
+    if ($Details -and $target -ne [int]$Details.Target) { throw 'The saved target changed. Refresh the VM list.' }
     $cpu = [Math]::Max(50, [int]$Vm.ProcessorCount * 50)
     Write-Host "Selected $($Vm.Name). Standard system services will share $target GiB and $cpu% CPU while signed in."
     Write-Host 'Use the Hyper-V console to run ip -4 address and ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub'
-    $address = [ipaddress]::Parse((Read-Host 'Guest IPv4 address'))
+    $hostAddress = if ($Details) { $Details.Address } else { Read-Host 'Guest IPv4 address' }
+    $address = [ipaddress]::Parse($hostAddress)
     if ($address.AddressFamily -ne 'InterNetwork' -or [ipaddress]::IsLoopback($address)) { throw 'Use a reachable guest IPv4 address.' }
     Confirm-GuestAddress $Vm $address
-    $port = Read-Number 'Guest SSH port' 22 1 65535
-    $fingerprint = (Read-Host 'Paste the SHA256 fingerprint from the VM console').Trim()
+    $port = if ($Details) { [int]$Details.Port } else { Read-Number 'Guest SSH port' 22 1 65535 }
+    if ($port -lt 1 -or $port -gt 65535) { throw 'Invalid guest SSH port.' }
+    $fingerprint = if ($Details) { $Details.Fingerprint } else { (Read-Host 'Paste the SHA256 fingerprint from the VM console').Trim() }
     if ($fingerprint -cnotmatch '^SHA256:[A-Za-z0-9+/]{43}$') { throw 'Expected a SHA256 fingerprint.' }
-    $user = Read-Host 'Linux administrator account for installation only'
+    $user = if ($Details) { $Details.User } else { Read-Host 'Linux administrator account for installation only' }
     if ($user -cnotmatch '^[a-z_][a-z0-9_-]{0,31}$') { throw 'Use a simple Linux account name.' }
-    $identity = Read-LocalPath 'Optional SSH private key path for setup only, or Enter for default authentication'
+    $identity = if ($Details) { $Details.Identity } else {
+        Read-LocalPath 'Optional SSH private key path for setup only, or Enter for default authentication'
+    }
     if ($identity) { $identity = (Get-Item -LiteralPath $identity -ErrorAction Stop).FullName }
     Write-Host 'PAIR adds a restricted account, sudo rule, helper and timer. Enter SSH and sudo credentials at their prompts.'
-    if ((Read-Host 'Type PAIR to install or retry') -cne 'PAIR') { return }
+    if (!$Details -and (Read-Host 'Type PAIR to install or retry') -cne 'PAIR') { return }
 
     if (!(Test-Path -LiteralPath $stage)) { New-Item -ItemType Directory -Path $stage | Out-Null }
     if ((Get-Item -LiteralPath $stage).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Invalid staging folder.' }
@@ -166,9 +174,11 @@ function Connect-LinuxVm($Vm) {
     $null = Confirm-DiskBoot $running
     Confirm-GuestAddress $running $address
     Complete-Pairing $stage $destination
-    if ($Vm.AutomaticStartAction -ne 'Start' -and
-        (Read-Host 'Type AUTO to start this VM at Windows boot, or Enter to keep current startup') -ceq 'AUTO') {
-        Set-VM -VM $Vm -AutomaticStartAction Start
+    if ($Vm.AutomaticStartAction -ne 'Start') {
+        $auto = if ($Details) { $Details.Auto -eq $true } else {
+            (Read-Host 'Type AUTO to start this VM at Windows boot, or Enter to keep current startup') -ceq 'AUTO'
+        }
+        if ($auto) { Set-VM -VM $Vm -AutomaticStartAction Start }
     }
 }
 

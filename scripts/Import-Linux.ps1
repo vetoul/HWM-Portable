@@ -46,7 +46,7 @@ function Save-ImportRecord([string]$Path, $Record) {
     }
 }
 
-function Copy-LinuxExport([string]$Source, [string]$Destination) {
+function Copy-LinuxExport([string]$Source, [string]$Destination, [guid]$ExpectedId = [guid]::Empty) {
     $sourceRoot = Get-Item -LiteralPath $Source
     if (!$sourceRoot.PSIsContainer -or $sourceRoot.PSProvider.Name -ne 'FileSystem') {
         throw 'Choose the full export folder, not a standalone disk.'
@@ -72,6 +72,12 @@ function Copy-LinuxExport([string]$Source, [string]$Destination) {
     $existing = @()
     $lock = [IO.File]::Open("$record.lock", 'OpenOrCreate', 'ReadWrite', 'None')
     try {
+        if ($ExpectedId -ne [guid]::Empty) {
+            if (!(Test-Path -LiteralPath $record) -or
+                (Get-Content -LiteralPath $record -Raw | ConvertFrom-Json).Id -ne $ExpectedId.ToString()) {
+                throw 'The previous copy is no longer available. Review it in Hyper-V Manager.'
+            }
+        }
         if (Test-Path -LiteralPath $record) {
             $prior = Get-Content -LiteralPath $record -Raw | ConvertFrom-Json
             if ($prior.Source -ne $sourceRoot.FullName -or $prior.Root -ne $root) {
