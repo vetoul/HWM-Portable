@@ -29,6 +29,18 @@ public sealed class LightingTests
     }
 
     [TestMethod]
+    public void AuraWaitsForStartupAndRejectsConnectionsFromAnEarlierService()
+    {
+        var now = DateTime.UtcNow;
+        var started = now.AddSeconds(-30);
+        Assert.ThrowsExactly<AuraUnavailableException>(() => AuraController.RequireService(null, now));
+        Assert.ThrowsExactly<AuraUnavailableException>(() => AuraController.RequireService(started, now.AddMilliseconds(-1)));
+        Assert.AreEqual(started, AuraController.RequireService(started, now));
+        Assert.AreEqual(started, AuraController.RequireService(started, now, started));
+        Assert.ThrowsExactly<AuraUnavailableException>(() => AuraController.RequireService(started, now, started.AddMinutes(-1)));
+    }
+
+    [TestMethod]
     public void AuraNeedsAnInitialModeAndReleasesControlWhenTheServiceDisconnects()
     {
         using var invalid = new MemoryStream([2]);

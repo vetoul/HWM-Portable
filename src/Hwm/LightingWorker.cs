@@ -80,13 +80,18 @@ internal static class LightingWorker
                         failed = false;
                     }
                 }
-                catch (Exception)
+                catch (Exception error)
                 {
                     controller?.Dispose();
                     controller = null;
                     previous = null;
                     if (!failed && !stopping.IsCancellationRequested)
-                        report($"Lighting unavailable. Check {files.Name} and rescan the connected zones.", true);
+                    {
+                        var message = error is AuraUnavailableException
+                            ? error.Message
+                            : $"Lighting unavailable. Check {files.Name} and rescan the connected zones.";
+                        report(message, true);
+                    }
                     failed = true;
                 }
                 stopping.WaitHandle.WaitOne(!failed ? 400 : files.IsPeripheral ? 30000 : 5000);

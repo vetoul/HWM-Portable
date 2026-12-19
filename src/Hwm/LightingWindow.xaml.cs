@@ -56,6 +56,11 @@ public partial class LightingWindow : Window
             else if (WindowsHost.IsRunning("HwmPortable") != true)
                 Message.Text = "Install the HWM Portable service to identify lights and apply settings.";
         }
+        catch (AuraUnavailableException error)
+        {
+            Count.Text = "Scan unavailable";
+            Message.Text = error.Message;
+        }
         catch (Exception)
         {
             Count.Text = "Scan unavailable";

@@ -86,6 +86,8 @@ HWM stores the signed-in limits in a temporary systemd configuration at `/run/sy
 
 The first lighting provider uses the installed ASUS Aura SDK. HWM does not install drivers. After a Windows boot, HWM waits until the system has been up for one minute before applying Aura settings. Case lights can show their firmware defaults during that interval. The service runs Aura in a separate process and retries after 30 seconds if that process exits unexpectedly. Guest checks continue independently. Use `.\Hwm.exe --check-lights | ConvertFrom-Json` for a read-only count. A reported LED can represent several physical lights or an unused output.
 
+If **ASUS AURA SYNC lighting service** stops, HWM cannot guarantee the case color or blackout. Check Application event 104 and start `LightingService` in Windows Services. HWM gives the vendor service 30 seconds to initialize before connecting and retries a pending profile every five seconds. HWM leaves the vendor service's startup and recovery settings alone.
+
 1. Install the Windows service. Choose **Lighting** in the app and allow elevation to manage the machine-wide profile.
 2. Each controller has a set of lights. **Select all on device** selects the whole set. To find individual LEDs, choose **Identify next**. It skips lights marked **Always off**. Hover over a light for its original hardware label.
 3. Hold Ctrl or Shift to select multiple lights and choose **Identify**. Selected lights turn white for four seconds. The rest go dark, then the previous profile or vendor control resumes.

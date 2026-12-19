@@ -61,6 +61,16 @@ public static class WindowsHost
         catch (InvalidOperationException) { return null; }
     }
 
+    public static DateTime? AuraStartedUtc()
+    {
+        var service = Query("SELECT ProcessId FROM Win32_Service WHERE Name='LightingService' AND State='Running'")
+            ?.FirstOrDefault();
+        if (service?["ProcessId"] is not uint id || id == 0) return null;
+        var process = Query($"SELECT CreationDate FROM Win32_Process WHERE ProcessId={id}")?.FirstOrDefault();
+        return process?["CreationDate"] is string date
+            ? ManagementDateTimeConverter.ToDateTime(date).ToUniversalTime() : null;
+    }
+
     private static Memory ReadMemory()
     {
         var modules = Query("SELECT Capacity FROM Win32_PhysicalMemory");
