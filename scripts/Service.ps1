@@ -34,13 +34,31 @@ function Remove-HwmService {
             if ($process) { $process.Dispose() }
             $registered.Dispose()
         }
+    }
+
+    # The scheduled lighting task shares the executable and stops asynchronously.
+    # Keep the stopped service registered if the image stays locked, so Remove can retry.
+    if (Test-Path -LiteralPath $exe) {
+        $wait = [Diagnostics.Stopwatch]::StartNew()
+        while ($true) {
+            try {
+                [IO.File]::Delete($exe)
+                break
+            } catch [IO.IOException], [UnauthorizedAccessException] {
+                if ($wait.Elapsed.TotalSeconds -ge 10) {
+                    throw 'Windows could not release the HWM executable. Check for running workers and retry removal.'
+                }
+                Start-Sleep -Milliseconds 250
+            }
+        }
+    }
+    if ($registered) {
         & "$env:SystemRoot\System32\sc.exe" delete $name
         if ($LASTEXITCODE) { throw 'Service removal failed.' }
     }
     if ([Diagnostics.EventLog]::LogNameFromSourceName($name, '.') -eq 'Application') {
         [Diagnostics.EventLog]::DeleteEventSource($name)
     }
-    if (Test-Path -LiteralPath $exe) { Remove-Item -LiteralPath $exe }
     if ((Test-Path -LiteralPath $folder) -and !(Get-ChildItem -LiteralPath $folder -Force)) {
         [IO.Directory]::Delete($folder)
     }
