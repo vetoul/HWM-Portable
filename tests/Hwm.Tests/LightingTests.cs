@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows.Media;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -25,6 +26,24 @@ public sealed class LightingTests
         Assert.IsTrue(profile.Matches([new("strip", "front"), new("strip", "side")]));
         Assert.IsFalse(profile.Matches([new("strip", "side"), new("strip", "front")]));
         Assert.IsFalse(profile.Matches([new("strip", "front")]));
+    }
+
+    [TestMethod]
+    public void AuraNeedsAnInitialModeAndReleasesControlWhenTheServiceDisconnects()
+    {
+        using var invalid = new MemoryStream([2]);
+        Assert.AreEqual(1, AuraWorker.Listen(invalid, (_, _) => Assert.Fail()));
+
+        using var updates = new MemoryStream([0, 1]);
+        var released = false;
+        var result = AuraWorker.Listen(updates, (blackout, stopping) =>
+        {
+            Assert.IsTrue(stopping.WaitHandle.WaitOne(TimeSpan.FromSeconds(5)));
+            Assert.IsTrue(blackout());
+            released = true;
+        });
+        Assert.AreEqual(0, result);
+        Assert.IsTrue(released);
     }
 
     [STATestMethod]

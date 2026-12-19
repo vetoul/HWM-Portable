@@ -12,7 +12,7 @@ internal sealed class HostService : ServiceBase
     private readonly Dictionary<string, Guid> boots = new();
     private long protectUntil;
     private Task? observer;
-    private Thread? lights;
+    private Task? lights;
     private volatile bool dark = true;
 
     public HostService()
@@ -24,11 +24,7 @@ internal sealed class HostService : ServiceBase
 
     protected override void OnStart(string[] args)
     {
-        lights = new Thread(() => LightingWorker.Run(LightingFiles.Aura, () => dark, (text, failed) =>
-            EventLog.WriteEntry(text, failed ? EventLogEntryType.Warning : EventLogEntryType.Information, 104),
-            stopping.Token)) { IsBackground = true };
-        lights.SetApartmentState(ApartmentState.STA);
-        lights.Start();
+        lights = Task.Run(() => AuraWorker.SuperviseAsync(() => dark, stopping.Token));
         observer = Task.Run(() => ObserveAsync(stopping.Token));
     }
 
@@ -110,14 +106,18 @@ internal sealed class HostService : ServiceBase
         return checks.Count(result => result == Guid.Empty);
     }
 
-    protected override void OnStop() => stopping.Cancel();
+    protected override void OnStop()
+    {
+        stopping.Cancel();
+        lights?.Wait(TimeSpan.FromSeconds(4));
+    }
 
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
             stopping.Cancel();
-            lights?.Join(TimeSpan.FromSeconds(3));
+            lights?.Wait(TimeSpan.FromSeconds(4));
             observer?.Wait(TimeSpan.FromSeconds(5));
             stopping.Dispose();
         }

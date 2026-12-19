@@ -12,6 +12,7 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args is ["--aura-worker"]) return AuraWorker.Run();
         if (args is ["--peripheral-worker"]) return LightingWorker.RunPeripherals();
         if (args is ["--service"])
         {
