@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using Hwm.Host;
@@ -105,19 +104,14 @@ public partial class SetupWindow : Window
 
     private void LinuxClick(object sender, RoutedEventArgs e)
     {
-        var script = Path.Join(AppContext.BaseDirectory, "Setup-Linux.ps1");
-        var shell = Path.Join(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
-        var start = new ProcessStartInfo(shell) { UseShellExecute = true, Verb = "runas" };
-        foreach (var arg in new[] { "-NoProfile", "-File", script })
-            start.ArgumentList.Add(arg);
-        if (folder is not null && FolderLabel.Text == folder)
+        var start = new ProcessStartInfo(Environment.ProcessPath!)
         {
-            start.ArgumentList.Add("-Folder");
-            start.ArgumentList.Add(folder);
-        }
+            UseShellExecute = true, Verb = "runas", ArgumentList = { "--linux" }
+        };
+        if (folder is not null && FolderLabel.Text == folder) start.ArgumentList.Add(folder);
         try { Process.Start(start)?.Dispose(); }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { }
-        catch (Win32Exception) { MessageBox.Show(this, "Could not start Windows PowerShell."); }
+        catch (Win32Exception) { MessageBox.Show(this, "Could not open Linux setup."); }
     }
 
     private async void ChooseClick(object sender, RoutedEventArgs e)

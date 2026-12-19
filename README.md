@@ -16,27 +16,29 @@ From the extracted folder, run `.\Hwm.exe --check | ConvertFrom-Json` for a loca
 
 ### Windows service for guest and lighting control
 
-The host check works on its own. To observe readiness before sign-in, run `.\Service.ps1 Install` from the extracted package in an elevated Windows PowerShell window. This copies the executable to Program Files and starts **HwmPortable** as LocalService with automatic startup. It checks Hyper-V once a minute and records the initial status and changes in the Windows Application event log under **HwmPortable**, event 100.
+The host check works on its own. To observe readiness before sign-in, choose **Install service** in Linux setup or run `.\Service.ps1 Install` from the extracted package in an elevated Windows PowerShell window. This copies the executable to Program Files and starts **HwmPortable** as LocalService with automatic startup. It checks Hyper-V once a minute and records the initial status and changes in the Windows Application event log under **HwmPortable**, event 100.
 
 Run `.\Service.ps1 Remove` from the same package to remove the Windows service. Remove an older build before installing a new one. Pairings survive this step for upgrades.
 
 ## Linux installation pilot
 
-Choose an existing storage folder, then select **Set up Linux**. This opens an elevated Windows PowerShell wizard. Choose Ubuntu Server LTS, Debian stable or Fedora Server. Review the proposed memory limits, disk size and existing virtual switch. Supply the matching ISO or let setup download it. Both paths check the exact size and SHA-256 digest in `scripts/Installers.json`. If a mirror changes releases, the check fails until the catalog is updated. Network installers also need Internet access inside the VM.
+Choose an existing storage folder, then select **Set up Linux**. Windows asks for administrator access. In **Create a VM**, name your guest and choose Ubuntu Server LTS, Debian stable or Fedora Server. Review the proposed memory limits, disk size and existing virtual switch. Supply the matching ISO or let setup download it. Both paths check the exact size and SHA-256 digest in `scripts/Installers.json`. If a mirror changes releases, the check fails until the catalog is updated. Network installers also need Internet access inside the VM.
 
-For **Custom ISO**, choose an x64 installer compatible with Generation 2 and Microsoft UEFI CA Secure Boot. Verify the displayed digest independently before typing **TRUST**. This path uses the same disk, memory and enrollment checks.
+For **Custom ISO**, choose an x64 installer compatible with Generation 2 and Microsoft UEFI CA Secure Boot. Verify the displayed digest independently with the publisher before confirming creation. This path uses the same disk, memory and enrollment checks.
 
 Use an existing folder on a fixed NTFS or ReFS drive. Choose a direct path without a junction or mount point. Setup checks for enough space to hold the configured disk, VM memory, installation media if downloaded, and a small reserve.
 
-Only type **CREATE** when you are ready to create a new Generation 2 VM. Use the virtual disk in the installer. Enable OpenSSH, create an administrator with sudo access, and shut down the guest at the end of installation. Type **BOOT** to detach the ISO and start from disk. If you closed the wizard, choose **Finish an installation**. This step only accepts pending installations whose disk and media still match.
+Select **Create VM** and review the destination before confirming. The new Generation 2 VM opens in Virtual Machine Connection. Use the virtual disk in the installer. Enable OpenSSH, create an administrator with sudo access, and shut down the guest at the end of installation. In **Finish installation**, select **Refresh** after shutdown, then **Boot from disk** to detach the ISO. You can return to this step after closing setup. This step only accepts pending installations whose disk and media still match.
+
+The terminal wizard remains available through `.\Setup-Linux.ps1` in an elevated Windows PowerShell window. Both interfaces use the same Hyper-V and verification functions.
 
 If creation stops partway through, check Hyper-V Manager and the destination folder before retrying. Setup refuses to reuse an existing VM name or overwrite a populated VM directory.
 
 ### Use an existing VM
 
-For a registered Linux VM, start it from its installed disk, detach any ISO and select **Verify or attach a registered VM**. Match the ID shown in Hyper-V. This preserves the VM and its disks in place. Pairing installs the guest helper and changes the budget for standard services. Keep your current boot settings by pressing Enter at the optional startup prompt.
+For a registered Linux VM, start it from its installed disk, detach any ISO and select **Attach a VM**. Match the ID shown in Hyper-V. This preserves the VM and its disks in place. Pairing installs the guest helper and changes the budget for standard services. Leave the startup checkbox unchecked to keep your current boot settings.
 
-For a trusted, powered-off full export, select **Copy a full Hyper-V export** and choose the folder containing both Virtual Machines and Virtual Hard Disks. Select a destination outside the export. **COPY** asks Hyper-V for a new ID and separate configuration and disks. The copy starts with networking disconnected. Before connecting, use an isolated switch or resolve duplicate network addresses, machine identity and SSH keys in the clone. Remove an inherited HWM pairing inside the clone before pairing it independently.
+For a trusted, powered-off full export, select **Copy an export** and choose the folder containing both Virtual Machines and Virtual Hard Disks. Select a destination outside the export. **Copy export** asks Hyper-V for a new ID and separate configuration and disks. The copy stays off with networking disconnected until you select a switch and choose **Connect & start**. Before connecting, use an isolated switch or resolve duplicate network addresses, machine identity and SSH keys in the clone. Remove an inherited HWM pairing inside the clone before pairing it independently.
 
 Retry the same source and destination after interruption. HWM reuses the registered copy or leaves incomplete files untouched and starts a new folder. On each retry it checks that all attached disks and their parents are inside the copy. If a disk points back to the original export, keep the copy powered off and review its disk chain in Hyper-V Manager.
 
@@ -44,7 +46,7 @@ Check Hyper-V Manager before removing abandoned folders yourself. If pairing fai
 
 ### Verify Linux integration
 
-Install the Windows service from the extracted package first. Once Linux is running from disk, open **Set up Linux** again and choose **Verify or attach a registered VM**. You need Windows OpenSSH and a systemd guest with cgroup v2, Python 3, sudo and an OpenSSH server with SFTP. Use the VM console to read the guest address and Ed25519 host key fingerprint. Use a stable address or DHCP reservation.
+Install the Windows service from the extracted package first. Once Linux is running from disk, open **Set up Linux** again and choose **Attach a VM**. You need Windows OpenSSH and a systemd guest with cgroup v2, Python 3, sudo and an OpenSSH server with SFTP. Use the VM console to read the guest address and Ed25519 host key fingerprint. Use a stable address or DHCP reservation.
 
 In the guest console, run these commands. Use the address of the adapter on the switch you chose and copy the `SHA256` fingerprint for **Ed25519**. The console may also list other SSH key types.
 
@@ -55,13 +57,13 @@ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 
 Enter the guest SSH port (default 22) and the fingerprint from the VM console. If your administrator key is outside the default OpenSSH location, select its local file. HWM passes this path directly to OpenSSH during setup and leaves it out of the saved pairing. Press Enter for default authentication.
 
-Review the service budget before typing **PAIR**. The installer pins the SSH host key before asking you to authenticate. It uses your administrator login only during setup. A separate, restricted SSH key lets the Windows service request either budget. The key and pairing details stay in a protected directory under Program Files.
+Review the service budget and select **Verify & attach**. A terminal opens for the SSH session. The installer pins the SSH host key before asking you to authenticate. Use that terminal for SSH and sudo credentials. It uses your administrator login only during setup. A separate, restricted SSH key lets the Windows service request either budget. The key and pairing details stay in a protected directory under Program Files.
 
 HWM verifies the enrollment, guest boot ID, live memory, CPU quota and memory pressure threshold before listing the VM as managed. If verification fails, fix the reported issue and retry on the same guest. A failed check can leave the Linux helper installed. To undo installation, copy the packaged install.sh to Linux and run `sudo bash install.sh remove`. This restores the previous limits and removes the helper, account, sudo rule and timer.
 
 ### Windows priority
 
-After verification, type **AUTO** to opt into Hyper-V startup before sign-in. **Managed guests** shows the service target, VM maximum and RAM currently assigned. The maximum stays in effect in both modes. The signed-in target uses Linux `memory.high` to encourage reclaim. Busy guests may remain above the target. Each guest applies one CPU quota equal to half its virtual CPUs and one memory threshold across all of `system.slice`. Standard services installed later share these limits. Separate slices and interactive sessions can fall outside them.
+Select the startup checkbox during attachment to opt into Hyper-V startup before sign-in. HWM changes this setting only after verification. **Managed guests** shows the service target, VM maximum and RAM currently assigned. The maximum stays in effect in both modes. The signed-in target uses Linux `memory.high` to encourage reclaim. Busy guests may remain above the target. Each guest applies one CPU quota equal to half its virtual CPUs and one memory threshold across all of `system.slice`. Standard services installed later share these limits. Separate slices and interactive sessions can fall outside them.
 
 HWM checks for a standard Windows desktop every three seconds. Locking the desktop keeps Windows priority. After 15 seconds without a desktop it requests Server Mode, restoring the original limits. It renews this request every 30 seconds. If contact stops, the guest timer restores Windows priority within about two minutes. An external limit change stops automatic writes until you resolve the conflict. The Windows Application log records mode changes (101), guest failures and recovery (102) and verified boots (103).
 

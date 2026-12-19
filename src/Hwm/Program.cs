@@ -35,6 +35,8 @@ internal static class Program
             }
             catch (Exception) { return 1; }
         }
+        if (args is ["--linux"] or ["--linux", _])
+            return new Application().Run(new LinuxWindow(args.ElementAtOrDefault(1)));
         if (args is ["--lighting"])
             return new Application().Run(new LightingWindow());
         if (args.Length != 0) return 2;
