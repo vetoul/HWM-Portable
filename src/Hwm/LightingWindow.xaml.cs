@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using Hwm.Host;
 
@@ -18,7 +20,7 @@ public partial class LightingWindow : Window
     private async void ScanClick(object sender, RoutedEventArgs e)
     {
         Scan.IsEnabled = false;
-        Rows.ItemsSource = zones = [];
+        ShowLights([]);
         Count.Text = "Scanning ASUS Aura…";
         Message.Text = "";
         try
@@ -30,9 +32,8 @@ public partial class LightingWindow : Window
             });
             var saved = LightingFiles.Read<LightingProfile>(LightingFiles.Profile);
             var match = saved?.Matches(connected) == true;
-            Rows.ItemsSource = zones = match ? saved!.Zones : connected;
+            ShowLights(match ? saved!.Zones : connected);
             Hex.Text = match ? saved!.Color : "#FFCCAF";
-            Count.Text = $"{zones.Length} lights · ASUS Aura";
             if (saved != null && !match) Message.Text = "Hardware changed. Check every zone before saving a new profile.";
             else if (zones.Length == 0) Message.Text = "No supported zones found. Check the Aura service and scan again.";
             else if (WindowsHost.IsRunning("HwmPortable") != true)
@@ -46,9 +47,50 @@ public partial class LightingWindow : Window
         finally { Scan.IsEnabled = true; }
     }
 
+    internal void ShowLights(Zone[] connected)
+    {
+        zones = connected;
+        var rows = zones.Select((zone, index) => new LightRow(index, zone)).ToArray();
+        var view = new ListCollectionView(rows);
+        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(LightRow.Controller)));
+        Rows.ItemsSource = view;
+        var devices = view.Groups!.Count;
+        Count.Text = $"{devices} {(devices == 1 ? "controller" : "controllers")} · {zones.Length} lights";
+    }
+
+    private void SelectLights(Func<LightRow, bool> match)
+    {
+        Rows.SelectedItems.Clear();
+        foreach (LightRow row in Rows.Items)
+            if (match(row)) Rows.SelectedItems.Add(row);
+    }
+
+    private void ControllerClick(object sender, RoutedEventArgs e)
+    {
+        var group = (CollectionViewGroup)((Button)sender).DataContext;
+        SelectLights(row => Equals(row.Controller, group.Name));
+        Message.Text = $"Selected all {Rows.SelectedItems.Count} lights on this controller.";
+    }
+
+    private void NextClick(object sender, RoutedEventArgs e)
+    {
+        if (zones.Length == 0) return;
+        var current = (Rows.SelectedItem as LightRow)?.Index ?? -1;
+        for (int offset = 1; offset <= zones.Length; offset++)
+        {
+            int index = (current + offset) % zones.Length;
+            if (zones[index].AlwaysOff) continue;
+            SelectLights(row => row.Index == index);
+            Rows.ScrollIntoView(Rows.SelectedItem);
+            IdentifyClick(sender, e);
+            return;
+        }
+        Message.Text = "All lights are marked Always off. Clear an exception to identify it.";
+    }
+
     private int[] Selected()
     {
-        var indices = Enumerable.Range(0, zones.Length).Where(i => Rows.SelectedItems.Contains(zones[i])).ToArray();
+        var indices = Rows.SelectedItems.Cast<LightRow>().Select(row => row.Index).ToArray();
         if (indices.Length == 0) Message.Text = "Select at least one light first.";
         return indices;
     }
@@ -57,22 +99,22 @@ public partial class LightingWindow : Window
     {
         var selection = Selected();
         if (selection.Length == 0) return;
-        Rows.SelectedItems.Clear();
         foreach (var i in selection) zones[i] = change(zones[i]);
-        Rows.Items.Refresh();
-        foreach (var i in selection) Rows.SelectedItems.Add(zones[i]);
+        ShowLights(zones);
+        var indices = selection.ToHashSet();
+        SelectLights(row => indices.Contains(row.Index));
+        Rows.ScrollIntoView(Rows.SelectedItem);
         Message.Text = "Use Apply & save to keep your changes.";
     }
 
     private void SelectGroupClick(object sender, RoutedEventArgs e)
     {
-        if (Rows.SelectedItem is not Zone selected || selected.Group.Length == 0)
+        if (Rows.SelectedItem is not LightRow { Zone: var selected } || selected.Group.Length == 0)
         {
             Message.Text = "Select a light with a group name first.";
             return;
         }
-        Rows.SelectedItems.Clear();
-        foreach (var zone in zones.Where(z => z.Group == selected.Group)) Rows.SelectedItems.Add(zone);
+        SelectLights(row => row.Zone.Group == selected.Group);
         GroupName.Text = selected.Group;
     }
 
@@ -81,7 +123,7 @@ public partial class LightingWindow : Window
 
     private void OffClick(object sender, RoutedEventArgs e)
     {
-        bool turnOff = Rows.SelectedItems.Cast<Zone>().Any(z => !z.AlwaysOff);
+        bool turnOff = Rows.SelectedItems.Cast<LightRow>().Any(row => !row.Zone.AlwaysOff);
         ChangeSelected(z => z with { AlwaysOff = turnOff });
     }
 

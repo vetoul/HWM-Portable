@@ -28,12 +28,41 @@ public sealed class LightingTests
     }
 
     [STATestMethod]
+    public void NamingAndExcludingOneLightDoesNotChangeIdenticalEntries()
+    {
+        var window = new LightingWindow();
+        try
+        {
+            var lights = new Zone[] { new("Strip", "Strip_1"), new("Pad", "Logo"), new("Strip", "Strip_1") };
+            window.ShowLights(lights);
+            Assert.AreEqual("2 controllers · 3 lights", window.Count.Text);
+            var rows = window.Rows.Items.Cast<LightRow>().ToArray();
+            Assert.AreEqual("LED 1", rows.Single(r => r.Index == 0).Title);
+            Assert.AreEqual("Logo", rows.Single(r => r.Index == 1).Title);
+
+            window.Rows.SelectedItem = rows.Single(r => r.Index == 2);
+            window.GroupName.Text = "Side";
+            window.SetGroup.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            window.ToggleOff.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+
+            var selected = (LightRow)window.Rows.SelectedItem;
+            Assert.AreEqual(2, selected.Index);
+            Assert.AreEqual("Side", selected.Title);
+            Assert.AreEqual("LED 1 · Always off", selected.Detail);
+            Assert.AreEqual(new Zone("Strip", "Strip_1"), lights[0]);
+            Assert.AreEqual(new Zone("Pad", "Logo"), lights[1]);
+            Assert.AreEqual("Strip_1", lights[2].Name);
+        }
+        finally { window.Close(); }
+    }
+
+    [STATestMethod]
     public void WindowBindsASelectionAndValidatesColorWithoutTouchingHardware()
     {
         var window = new LightingWindow();
         try
         {
-            window.Rows.ItemsSource = profile.Zones;
+            window.ShowLights(profile.Zones);
             window.Rows.SelectAll();
             Assert.AreEqual(2, window.Rows.SelectedItems.Count);
             window.Hex.Text = "invalid";

@@ -6,6 +6,27 @@ namespace Hwm;
 
 internal sealed record Zone(string Device, string Name, string Group = "", bool AlwaysOff = false);
 
+// Keep the source index even if two SDK entries have the same name.
+internal sealed record LightRow(int Index, Zone Zone)
+{
+    public string Controller => Zone.Device;
+    public string Label
+    {
+        get
+        {
+            var prefix = Zone.Device + "_";
+            if (Zone.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+                int.TryParse(Zone.Name.AsSpan(prefix.Length), out var number))
+                return $"LED {number}";
+            return Zone.Name;
+        }
+    }
+
+    public string Title => Zone.Group.Length == 0 ? Label : Zone.Group;
+    public string Detail => (Zone.Group.Length == 0 ? "" : Label + " · ") +
+        (Zone.AlwaysOff ? "Always off" : "Desktop color");
+}
+
 internal sealed record LightingProfile(Zone[] Zones, string Color)
 {
     public bool Matches(Zone[] connected) => Zones.Length == connected.Length &&
