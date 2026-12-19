@@ -46,7 +46,7 @@ Check Hyper-V Manager before removing abandoned folders yourself. If pairing fai
 
 ### Verify Linux integration
 
-Install the Windows service from the extracted package first. Once Linux is running from disk, open **Set up Linux** again and choose **Attach a VM**. You need Windows OpenSSH and a systemd guest with cgroup v2, Python 3, sudo and an OpenSSH server with SFTP. Use the VM console to read the guest address and Ed25519 host key fingerprint. Use a stable address or DHCP reservation.
+Install the Windows service from the extracted package first. Once Linux is running from disk, open **Set up Linux** again and choose **Attach a VM**. You need Windows OpenSSH and a systemd guest with cgroup v2, Python 3, sudo and an OpenSSH server with SFTP. Use the VM console to read the guest address and Ed25519 host key fingerprint. Prefer a stable address or DHCP reservation. When a VM has one adapter and the guest address matches its local Windows neighbor entry, HWM records the adapter address at pairing. After a lease change the service can try a small number of addresses for that adapter. It still requires the original SSH host key. Remote subnets and older pairings without this information need a stable address.
 
 In the guest console, run these commands. Use the address of the adapter on the switch you chose and copy the `SHA256` fingerprint for **Ed25519**. The console may also list other SSH key types.
 

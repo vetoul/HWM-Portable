@@ -167,6 +167,15 @@ function Connect-LinuxVm($Vm, $Details = $null) {
         Initialize-OperatorKey $stage
         $config = @{ Address = $address.ToString(); Port = $port; Fingerprint = $fingerprint; Enrollment = $enrollment
                      TargetMiB = [int]$target * 1024; CpuPercent = $cpu }
+        # Default Switch leases can change at boot. Only follow a single, locally
+        # observed adapter. The service still pins the original Ed25519 key.
+        $adapters = @(Get-VMNetworkAdapter -VM $Vm)
+        if ($adapters.Count -eq 1 -and $adapters[0].MacAddress -match '^[0-9a-f]{12}$') {
+            $mac = $adapters[0].MacAddress
+            $neighbor = Get-NetNeighbor -AddressFamily IPv4 -IPAddress $config.Address -ErrorAction SilentlyContinue |
+                Where-Object { $_.LinkLayerAddress -and $_.LinkLayerAddress.Replace('-','') -eq $mac }
+            if ($neighbor) { $config.AdapterMac = $mac }
+        }
         $config | ConvertTo-Json | Set-Content -LiteralPath 'guest.json' -Encoding ASCII
         Install-GuestPolicy $config $user $identity
     } finally { Pop-Location }
