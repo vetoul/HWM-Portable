@@ -20,8 +20,20 @@ if ((Test-Path -LiteralPath $folder) -and ((Get-Item -LiteralPath $folder -Force
 function Remove-HwmService {
     $registered = Get-Service -Name $name -ErrorAction SilentlyContinue
     if ($registered) {
-        Stop-Service -Name $name
-        $registered.Dispose()
+        # SCM reports Stopped before the service process releases its executable.
+        # Keep the registration intact if the process is still shutting down.
+        $instance = Get-CimInstance Win32_Service -Filter "Name='$name'"
+        $process = if ($instance.ProcessId) { Get-Process -Id $instance.ProcessId -ErrorAction SilentlyContinue }
+        try {
+            if ($process) { $null = $process.Handle }
+            Stop-Service -Name $name
+            if ($process -and !$process.WaitForExit(20000)) {
+                throw 'HWM is still exiting. Retry removal once the process has stopped.'
+            }
+        } finally {
+            if ($process) { $process.Dispose() }
+            $registered.Dispose()
+        }
         & "$env:SystemRoot\System32\sc.exe" delete $name
         if ($LASTEXITCODE) { throw 'Service removal failed.' }
     }
