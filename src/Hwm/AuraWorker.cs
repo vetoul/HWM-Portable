@@ -77,10 +77,21 @@ internal static class AuraWorker
     {
         if (!Console.IsInputRedirected) return 1;
         using var pipe = Console.OpenStandardInput();
+        // Only this isolated process may exit on timeout. A blocked native call
+        // cannot observe cancellation, so let the service start a fresh worker.
+        using var stalled = new Timer(_ => Environment.Exit(2));
         return Listen(pipe, (blackout, stopping) =>
-            LightingWorker.Run(LightingFiles.Aura, blackout, (text, failed) =>
+        {
+            bool ReadMode()
+            {
+                stalled.Change(TimeSpan.FromMinutes(2), Timeout.InfiniteTimeSpan);
+                return blackout();
+            }
+
+            LightingWorker.Run(LightingFiles.Aura, ReadMode, (text, failed) =>
                 EventLog.WriteEntry("HwmPortable", text,
-                    failed ? EventLogEntryType.Warning : EventLogEntryType.Information, 104), stopping));
+                    failed ? EventLogEntryType.Warning : EventLogEntryType.Information, 104), stopping);
+        });
     }
 
     internal static int Listen(Stream pipe, Action<Func<bool>, CancellationToken> control)

@@ -35,7 +35,7 @@ internal static class LightingWorker
     public static void Run(LightingFiles files, Func<bool> blackout, Action<string, bool> report, CancellationToken stopping)
     {
         ILightController? controller = null;
-        bool failed = false;
+        string? lastWarning = null;
         (DateTime Profile, DateTime Preview, bool Dark)? previous = null;
         DateTimeOffset until = DateTimeOffset.MaxValue;
         try
@@ -77,7 +77,7 @@ internal static class LightingWorker
                             report($"{files.Name} control released.", false);
                         }
                         previous = request;
-                        failed = false;
+                        lastWarning = null;
                     }
                 }
                 catch (Exception error)
@@ -85,16 +85,14 @@ internal static class LightingWorker
                     controller?.Dispose();
                     controller = null;
                     previous = null;
-                    if (!failed && !stopping.IsCancellationRequested)
-                    {
-                        var message = error is AuraUnavailableException
-                            ? error.Message
-                            : $"Lighting unavailable. Check {files.Name} and rescan the connected zones.";
+                    var message = error is AuraUnavailableException
+                        ? error.Message
+                        : $"Lighting unavailable. Check {files.Name} and rescan the connected zones.";
+                    if (lastWarning != message && !stopping.IsCancellationRequested)
                         report(message, true);
-                    }
-                    failed = true;
+                    lastWarning = message;
                 }
-                stopping.WaitHandle.WaitOne(!failed ? 400 : files.IsPeripheral ? 30000 : 5000);
+                stopping.WaitHandle.WaitOne(lastWarning is null ? 400 : files.IsPeripheral ? 30000 : 5000);
             }
         }
         finally { controller?.Dispose(); }
