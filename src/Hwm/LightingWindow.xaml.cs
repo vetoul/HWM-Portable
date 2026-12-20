@@ -18,8 +18,15 @@ public partial class LightingWindow : Window
     {
         InitializeComponent();
         auraHelp = Help.Text;
-        Loaded += ScanClick;
+        Loaded += (sender, e) =>
+        {
+            files = InitialProvider(WindowsHost.IsRunning("LightingService"), OpenRgbController.Installed);
+            ScanClick(sender, e);
+        };
     }
+
+    internal static LightingFiles InitialProvider(bool? auraRunning, bool peripherals) =>
+        peripherals && auraRunning != true ? LightingFiles.Peripherals : LightingFiles.Aura;
 
     private void ProviderClick(object sender, RoutedEventArgs e)
     {
@@ -39,9 +46,19 @@ public partial class LightingWindow : Window
             : auraHelp;
         ShowLights([]);
         Count.Text = $"Scanning {files.Name}…";
+        EmptyHint.Text = Count.Text;
         Message.Text = "";
         try
         {
+            if (!files.IsPeripheral && Type.GetTypeFromProgID("aura.sdk.1") == null)
+            {
+                Count.Text = "ASUS Aura SDK unavailable";
+                EmptyHint.Text = "Case lighting requires the ASUS Aura SDK. You can use Linux hosting without any lighting software.";
+                Help.Text = OpenRgbController.Installed
+                    ? "Choose Peripherals above to manage your OpenRGB devices."
+                    : "For a supported USB keyboard or mouse, see OpenRGB setup in the lighting guide.";
+                return;
+            }
             var connected = await Task.Run(() =>
             {
                 using var controller = files.Open();
@@ -52,19 +69,18 @@ public partial class LightingWindow : Window
             ShowLights(match ? saved!.Zones : connected);
             Hex.Text = match ? saved!.Color : "#FFCCAF";
             if (saved != null && !match) Message.Text = "Hardware changed. Check every zone before saving a new profile.";
-            else if (zones.Length == 0) Message.Text = $"No supported zones found. Check {files.Name} and scan again.";
-            else if (WindowsHost.IsRunning("HwmPortable") != true)
+            else if (zones.Length > 0 && WindowsHost.IsRunning("HwmPortable") != true)
                 Message.Text = "Install the HWM Portable service to identify lights and apply settings.";
         }
         catch (AuraUnavailableException error)
         {
             Count.Text = "Scan unavailable";
-            Message.Text = error.Message;
+            EmptyHint.Text = error.Message;
         }
         catch (Exception)
         {
             Count.Text = "Scan unavailable";
-            Message.Text = files.IsPeripheral
+            EmptyHint.Text = files.IsPeripheral
                 ? "Check the detector selection. Use distinct keyboards or mice with Static and Off modes."
                 : "Check that ASUS Aura is installed and its lighting service is running. Then scan again.";
         }
@@ -74,6 +90,11 @@ public partial class LightingWindow : Window
     internal void ShowLights(Zone[] connected)
     {
         zones = connected;
+        bool ready = zones.Length != 0;
+        Empty.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
+        EmptyHint.Text = $"No supported lights found. Check {files.Name} and scan again.";
+        Instructions.Visibility = SelectionTools.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
+        Apply.IsEnabled = Hex.IsEnabled = ready;
         var rows = zones.Select((zone, index) => new LightRow(index, zone)).ToArray();
         var view = new ListCollectionView(rows);
         view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(LightRow.Controller)));

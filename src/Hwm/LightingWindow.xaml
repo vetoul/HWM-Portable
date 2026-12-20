@@ -25,10 +25,10 @@
                 <TextBlock x:Name="Count" Text="Scanning ASUS Aura…" Foreground="{StaticResource FocusBrush}"/>
             </StackPanel>
         </DockPanel>
-        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,15"
+        <TextBlock x:Name="Instructions" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,15"
                    Text="Use Identify next to find each light. Hold Ctrl or Shift to select several, then name the group. Hover over a light for its original label."/>
         <StackPanel DockPanel.Dock="Bottom">
-            <WrapPanel Margin="-4,12,0,10">
+            <WrapPanel x:Name="SelectionTools" Margin="-4,12,0,10">
                 <Button Content="Identify" Click="IdentifyClick"/>
                 <Button Content="Identify next" Click="NextClick"/>
                 <Button Content="Select group" Click="SelectGroupClick"/>
@@ -54,7 +54,7 @@
             <Border Background="{StaticResource SurfaceBrush}" CornerRadius="16" Padding="16" Margin="0,6">
                 <StackPanel>
                     <DockPanel>
-                        <Button DockPanel.Dock="Right" Content="Apply &amp; save" Background="{StaticResource AccentBrush}"
+                        <Button x:Name="Apply" DockPanel.Dock="Right" Content="Apply &amp; save" Background="{StaticResource AccentBrush}"
                                 Foreground="{StaticResource SelectedInkBrush}" Click="ApplyClick"/>
                         <Button DockPanel.Dock="Right" x:Name="Disable" Content="Use vendor control" Click="DisableClick"/>
                         <TextBlock Text="Desktop color" VerticalAlignment="Center" Margin="0,0,12,0"/>
@@ -68,68 +68,75 @@
             </Border>
             <TextBlock x:Name="Message" MinHeight="38" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource FocusBrush}"/>
         </StackPanel>
-        <ListBox x:Name="Rows" SelectionMode="Extended" Background="{StaticResource SurfaceBrush}"
-                 BorderThickness="0" HorizontalContentAlignment="Stretch" Padding="10"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"
-                 AutomationProperties.Name="Lights by controller">
-            <ListBox.GroupStyle>
-                <GroupStyle>
-                    <GroupStyle.HeaderTemplate>
-                        <DataTemplate>
-                            <DockPanel Margin="6,6,6,7">
-                                <Button DockPanel.Dock="Right" Content="Select all on device" Click="ControllerClick"/>
-                                <TextBlock VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"
-                                           Foreground="{StaticResource InkBrush}" TextTrimming="CharacterEllipsis">
-                                    <Run Text="{Binding Name, Mode=OneWay}"/>
-                                    <Run Text=" · " Foreground="{StaticResource MutedBrush}"/>
-                                    <Run Text="{Binding ItemCount, Mode=OneWay}" Foreground="{StaticResource MutedBrush}"/>
-                                </TextBlock>
-                            </DockPanel>
-                        </DataTemplate>
-                    </GroupStyle.HeaderTemplate>
-                </GroupStyle>
-            </ListBox.GroupStyle>
-            <ListBox.ItemsPanel>
-                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
-            </ListBox.ItemsPanel>
-            <ListBox.ItemContainerStyle>
-                <Style TargetType="ListBoxItem">
-                    <Setter Property="Margin" Value="3"/>
-                    <Setter Property="Width" Value="142"/>
-                    <Setter Property="ToolTip" Value="{Binding Zone.Name}"/>
-                    <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
-                    <Setter Property="Template">
-                        <Setter.Value>
-                            <ControlTemplate TargetType="ListBoxItem">
-                                <Border x:Name="Tile" Background="{StaticResource ControlBrush}"
-                                        BorderThickness="2" BorderBrush="Transparent" CornerRadius="11" Padding="9,5">
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"
-                                                   FontWeight="SemiBold" Foreground="{StaticResource InkBrush}"/>
-                                        <TextBlock x:Name="Detail" Text="{Binding Detail}" FontSize="12"
-                                                   TextTrimming="CharacterEllipsis" Foreground="{StaticResource MutedBrush}"/>
-                                    </StackPanel>
-                                </Border>
-                                <ControlTemplate.Triggers>
-                                    <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="Tile" Property="BorderBrush" Value="{StaticResource MutedBrush}"/>
-                                    </Trigger>
-                                    <Trigger Property="IsSelected" Value="True">
-                                        <Setter TargetName="Tile" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
-                                        <Setter TargetName="Tile" Property="Background" Value="#493948"/>
-                                    </Trigger>
-                                    <Trigger Property="IsKeyboardFocused" Value="True">
-                                        <Setter TargetName="Tile" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
-                                    </Trigger>
-                                    <DataTrigger Binding="{Binding Zone.AlwaysOff}" Value="True">
-                                        <Setter TargetName="Detail" Property="Foreground" Value="{StaticResource AccentBrush}"/>
-                                    </DataTrigger>
-                                </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </Setter.Value>
-                    </Setter>
-                </Style>
-            </ListBox.ItemContainerStyle>
-        </ListBox>
+        <Grid>
+            <ListBox x:Name="Rows" SelectionMode="Extended" Background="{StaticResource SurfaceBrush}"
+                     BorderThickness="0" HorizontalContentAlignment="Stretch" Padding="10"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"
+                     AutomationProperties.Name="Lights by controller">
+                <ListBox.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.HeaderTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="6,6,6,7">
+                                    <Button DockPanel.Dock="Right" Content="Select all on device" Click="ControllerClick"/>
+                                    <TextBlock VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"
+                                               Foreground="{StaticResource InkBrush}" TextTrimming="CharacterEllipsis">
+                                        <Run Text="{Binding Name, Mode=OneWay}"/>
+                                        <Run Text=" · " Foreground="{StaticResource MutedBrush}"/>
+                                        <Run Text="{Binding ItemCount, Mode=OneWay}" Foreground="{StaticResource MutedBrush}"/>
+                                    </TextBlock>
+                                </DockPanel>
+                            </DataTemplate>
+                        </GroupStyle.HeaderTemplate>
+                    </GroupStyle>
+                </ListBox.GroupStyle>
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Margin" Value="3"/>
+                        <Setter Property="Width" Value="142"/>
+                        <Setter Property="ToolTip" Value="{Binding Zone.Name}"/>
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Tile" Background="{StaticResource ControlBrush}"
+                                            BorderThickness="2" BorderBrush="Transparent" CornerRadius="11" Padding="9,5">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"
+                                                       FontWeight="SemiBold" Foreground="{StaticResource InkBrush}"/>
+                                            <TextBlock x:Name="Detail" Text="{Binding Detail}" FontSize="12"
+                                                       TextTrimming="CharacterEllipsis" Foreground="{StaticResource MutedBrush}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Tile" Property="BorderBrush" Value="{StaticResource MutedBrush}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Tile" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                            <Setter TargetName="Tile" Property="Background" Value="#493948"/>
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Tile" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
+                                        </Trigger>
+                                        <DataTrigger Binding="{Binding Zone.AlwaysOff}" Value="True">
+                                            <Setter TargetName="Detail" Property="Foreground" Value="{StaticResource AccentBrush}"/>
+                                        </DataTrigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+            </ListBox>
+            <Border x:Name="Empty" Background="{StaticResource SurfaceBrush}" CornerRadius="16"
+                    Visibility="Collapsed" Padding="32,12">
+                <TextBlock x:Name="EmptyHint" TextWrapping="Wrap" VerticalAlignment="Center"
+                           HorizontalAlignment="Center" TextAlignment="Center" FontSize="16" MaxWidth="500"/>
+            </Border>
+        </Grid>
     </DockPanel>
 </Window>

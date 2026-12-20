@@ -11,6 +11,34 @@ public sealed class LightingTests
         [new("strip", "front", "case"), new("strip", "side", "case", true)], "#FFCCAF");
 
     [TestMethod]
+    public void PeripheralsWorkWithoutAnAuraService()
+    {
+        Assert.AreSame(LightingFiles.Peripherals, LightingWindow.InitialProvider(null, true));
+        Assert.AreSame(LightingFiles.Peripherals, LightingWindow.InitialProvider(false, true));
+        Assert.AreSame(LightingFiles.Aura, LightingWindow.InitialProvider(true, true));
+        Assert.AreSame(LightingFiles.Aura, LightingWindow.InitialProvider(null, false));
+    }
+
+    [STATestMethod]
+    public void EmptyScanDisablesWritesButAllowsClearingAnOldProfile()
+    {
+        var window = new LightingWindow();
+        try
+        {
+            window.ShowLights(profile.Zones);
+            window.ShowLights([]);
+            Assert.AreEqual(0, window.Rows.Items.Count);
+            Assert.IsFalse(window.Apply.IsEnabled);
+            Assert.IsTrue(window.Disable.IsEnabled);
+            Assert.AreEqual(System.Windows.Visibility.Visible, window.Empty.Visibility);
+            window.ShowLights(profile.Zones);
+            Assert.IsTrue(window.Apply.IsEnabled);
+            Assert.AreEqual(System.Windows.Visibility.Collapsed, window.Empty.Visibility);
+        }
+        finally { window.Close(); }
+    }
+
+    [TestMethod]
     public void AlwaysOffWinsDuringIdentificationAndEveryModeChange()
     {
         var desktop = new[] { Color.FromRgb(255, 204, 175), Colors.Black };
