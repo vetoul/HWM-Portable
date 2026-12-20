@@ -1,0 +1,22 @@
+HWM Portable for Windows x64
+
+Keep all extracted files together. Open Hwm.exe for a read-only workstation
+check. No separate .NET installation is needed.
+
+Choose Set up Linux to create a virtual machine, connect an existing one
+or copy a full Hyper-V export. These actions require administrator rights.
+Install the HWM service before attaching a guest. Verify the Ed25519 host
+key in the VM console. A verified VM appears under Managed guests.
+
+Sign out of Windows to give standard Linux services more CPU and memory.
+Locking the screen keeps Windows priority. Leave the computer awake.
+
+Lighting is optional. You can use the Linux features without ASUS Aura
+or OpenRGB. The setup guide covers compatible hardware and recovery.
+
+Read the illustrated guide before making changes
+https://github.com/vetoul/HWM-Portable/blob/v0.1.0-beta.1/docs/SETUP.md
+
+If PowerShell cannot start setup, check the ZIP checksum and publisher
+before unblocking the original ZIP in Properties. Extract to a new folder.
+Keep local settings, addresses and keys out of public support requests.

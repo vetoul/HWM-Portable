@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Media;
 using Hwm.Host;
@@ -14,6 +15,8 @@ public partial class SetupWindow : Window
     public SetupWindow()
     {
         InitializeComponent();
+        var version = typeof(SetupWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
+        Product.Text = $"HWM Portable  ·  {version?.InformationalVersion}";
         Loaded += async (_, _) => await RefreshAsync();
     }
 
