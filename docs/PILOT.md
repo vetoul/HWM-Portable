@@ -2,9 +2,9 @@
 
 Use a spare Windows x64 PC and disposable test guests. Build with the [README](../README.md) instructions, compare the ZIP digest after transfer and extract to a new folder. Keep the test log local. Share only the source revision, public media versions, test outcomes and a short explanation of any gaps. Never attach raw logs, screenshots of setup, SSH material or exported VM files.
 
-## Evidence so far
+## Pilot results
 
-Revision `be0675f` passed 23 .NET tests, both Windows PowerShell suites and eight Python policy tests from a clean source archive. The second PC ran the self-contained package after a ZIP digest check. Earlier builds also passed the PowerShell suites on that PC.
+Revision `e056990` passed 24 .NET tests, both Windows PowerShell suites and eight Python policy tests from a clean source archive. The second PC ran the self-contained package after a ZIP digest check. Earlier builds also passed the PowerShell suites on that PC.
 
 The install and sign-out tests used builds through `7acc6c0`. Build `fe6405a` included the Aura worker and upgrade fixes. We used a physical Windows PC with Hyper-V, Generation 2 guests, Secure Boot and the Default Switch. We called the same setup actions and functions as the app. Test-only installer answers supplied a Linux administrator and SSH key. The package does not include those answers. Entering every installer setting by hand remains untested.
 
@@ -21,11 +21,19 @@ The install and sign-out tests used builds through `7acc6c0`. Build `fe6405a` in
 | Existing VM and copy | Passed | Interrupted setup after recording the destination, before import. A retry imported the powered-off export with a new ID and separate disks. A second retry returned the same copy. Source and marker hashes matched. Attaching the registered copy kept its ID. |
 | Windows priority | Passed under light load | Signing out restored the original CPU and memory limits. After sign-in the service restored the two-core quota and 2 GiB pressure threshold. Earlier emulation checks covered systemd reloads and missed renewals. |
 | Lighting | Passed on tested hardware | The operator confirmed the case stayed dark. Both peripherals went dark at sign-out and only the enabled device returned to its saved color. **Identify next** skipped the excluded device and restored the profile. Individual case LED positions remain unmapped. |
-| Unattended startup | Pending | Verify SSH, the guest service and lighting after restarting Windows, before the first desktop session. |
+| Unattended startup | Hosting passed, Aura needed recovery | Ubuntu started and served requests over SSH before the first Windows sign-in. The operator confirmed all lights were dark, then only the enabled peripheral lit up. The ASUS service had failed, so the dark case alone did not prove software control. |
 
 ### Startup and recovery
 
 The first restart restored a locked Windows desktop. We could not count it as an unattended boot. Ubuntu booted and answered the workload check, but a native failure while applying Aura settings terminated the Windows service. We moved Aura into a separate process and deferred hardware access during startup. In a follow-up test, stopping only the Aura worker left the guest controller running with the same process ID. The replacement worker reapplied the saved lighting within 31 seconds.
+
+For the second restart we signed out first. With build `be0675f` the controller verified Ubuntu about 35 seconds after Windows booted, 89 seconds before the first desktop login. A separate SSH session verified the guest's new boot ID, active timer and original service limits. A temporary boot service running the test workload answered `ready` before and after login. Windows priority returned with the two-core quota and 2 GiB pressure threshold. We removed the temporary boot service after verification.
+
+OpenRGB applied blackout and restored the desktop color. The ASUS lighting service crashed before HWM first called Aura. Subsequent calls crashed only the isolated worker. Hosting continued while we started the vendor service manually and HWM reapplied the case profile.
+
+We tested the lighting changes separately while signed in. On the first retry, Windows reported the vendor service running before it could accept SDK calls. A later trial stalled until we restarted HWM. The updated worker checks the vendor process age and exits if the SDK blocks the control loop. In an isolated test with a simulated blocking call, the worker exited after 120 seconds.
+
+With `e056990` we started HWM while the vendor service was stopped. The scanner returned an error, HWM logged the outage and Ubuntu stayed online. After we started the vendor service, the same worker applied the saved case profile in about 107 seconds. Both profile files retained their original hashes. We found no new application faults. This was a live service recovery test. The full Windows restart above used the earlier build.
 
 ### What the workload test measured
 

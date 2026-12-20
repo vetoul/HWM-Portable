@@ -1,6 +1,6 @@
 # HWM Portable
 
-> **Development build.** The [second-PC pilot](docs/PILOT.md) covers Linux installation, guest recovery and lighting on Hyper-V. Check the results and remaining tests before trying this on a machine you rely on.
+> **Development build.** The [second-PC pilot](docs/PILOT.md) covers Linux installation, unattended startup, guest recovery and lighting on Hyper-V. Review the tested hardware and limitations before trying this on a machine you rely on.
 
 HWM Portable is the public edition of Hybrid Workstation Manager, based on the personal project **WindowsServerMode**. It helps you run a Linux server on a Windows PC that you also use for work or games. Standard Linux services share a smaller budget while you’re signed in. Signing out gives them more headroom without a guest restart.
 
@@ -115,7 +115,7 @@ Choose **Stop managing** to clear the peripheral profile. The devices retain the
 
 ## Roadmap
 
-See the [pilot checklist and results](docs/PILOT.md) for the current evidence and remaining live tests. The table describes the acceptance criteria.
+See the [pilot checklist and results](docs/PILOT.md) for test procedures, results and limitations. The table describes the acceptance criteria.
 
 | Milestone | What the second PC must demonstrate |
 | --- | --- |
