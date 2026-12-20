@@ -50,13 +50,23 @@ internal static class LinuxSetup
     private static ProcessStartInfo StartInfo(bool pair)
     {
         var shell = Path.Join(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
-        var script = Path.Join(AppContext.BaseDirectory, "LinuxAction.ps1");
+        // Windows clients default to Restricted even when no scope has a policy.
+        // Respect explicit policies and keep the downloaded-file check in place.
+        const string launch = """
+            $ErrorActionPreference = 'Stop'
+            if (-not (Get-ExecutionPolicy -List | Where-Object ExecutionPolicy -ne Undefined)) {
+                Set-ExecutionPolicy RemoteSigned -Scope Process -Force
+            }
+            & $env:HWM_SETUP_SCRIPT
+            """;
         var start = new ProcessStartInfo(shell)
         {
             UseShellExecute = false, CreateNoWindow = !pair,
-            ArgumentList = { "-NoProfile", "-File", script }
+            ArgumentList = { "-NoProfile", "-Command", pair ? launch + " -Pair" : launch }
         };
-        if (pair) start.ArgumentList.Add("-Pair");
+        // PowerShell 7 can pass incompatible modules to the Windows PowerShell child.
+        start.Environment["PSModulePath"] = Path.Join(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\Modules");
+        start.Environment["HWM_SETUP_SCRIPT"] = Path.Join(AppContext.BaseDirectory, "LinuxAction.ps1");
         return start;
     }
 
@@ -74,7 +84,7 @@ internal static class LinuxSetup
         await errors;
         var json = await output;
         if (string.IsNullOrWhiteSpace(json))
-            throw new InvalidDataException("Windows PowerShell could not start setup. Check the package and script permissions.");
+            throw new InvalidDataException("PowerShell could not start setup. Check script policy and extract the entire verified, unblocked ZIP.");
         if (child.ExitCode != 0)
         {
             using var reply = JsonDocument.Parse(json);

@@ -46,7 +46,7 @@ function Get-MemoryPlan {
     param([long]$InstalledBytes, [long]$AvailableBytes)
 
     $total = [int][Math]::Floor($InstalledBytes / 1GB)
-    if ($total -lt 8) { throw 'The pilot needs at least 8 GiB of installed RAM for a new VM.' }
+    if ($total -lt 8) { throw 'Creating a VM requires at least 8 GiB of installed RAM.' }
     $reserve = [Math]::Max(4, [int][Math]::Ceiling($total / 3))
     $ceiling = [Math]::Min(32, [int][Math]::Floor($total / 2))
     $target = [Math]::Max(1, [Math]::Min(6, [int][Math]::Floor($total / 6)))
