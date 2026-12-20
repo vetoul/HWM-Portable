@@ -1,6 +1,14 @@
-# Second-PC pilot
+# Hardware validation
 
-Use a spare Windows x64 PC and disposable test guests. Build with the [README](../README.md) instructions, compare the ZIP digest after transfer and extract to a new folder. Keep the test log local. Share only the source revision, public media versions, test outcomes and a short explanation of any gaps. Never attach raw logs, screenshots of setup, SSH material or exported VM files.
+For installation, follow the [illustrated guide](SETUP.md). To reproduce these checks, use a spare Windows x64 PC and disposable guests. [Build the package](DEVELOPMENT.md), compare its digest after transfer and extract to a new folder. Keep raw test output, credentials and exported VMs private.
+
+## Beta 1 package
+
+The clean build passed 26 .NET tests, both Windows PowerShell suites and eight Python policy tests. The dependency audit reported no known vulnerable packages. The three catalog download endpoints returned the expected byte lengths.
+
+The same ZIP passed host checks on two Windows PCs. On a machine without the Aura SDK or configured OpenRGB, both lighting probes returned unavailable and the next host check still reported ready. On the other PC, the app opened all five Linux setup pages against the live inventory and found 25 logical Aura lights and two OpenRGB peripherals. Switching providers preserved the saved exclusion.
+
+The full installation, guest recovery and physical sign-out checks below used earlier builds. The final package checks did not repeat a Windows restart, reinstall a guest or exercise additional motherboard families. The lighting tests cover an OpenRGB-only provider choice in software. Physical coverage of that configuration remains open.
 
 ## Pilot results
 
